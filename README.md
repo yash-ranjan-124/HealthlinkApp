@@ -1,7 +1,153 @@
-# Healthlink synthetic workspace
+<div align="center">
 
-Run `node --test` with Node 22 or newer from this directory. No install, database, credentials or network required. The fixtures are invented and contain no login data.
+# Healthlink
 
-Only the current tree is intended for synthetic development. History includes sensitive legacy material. Never distribute the Git directory, run the old server, or use legacy accounts. Use a fresh single-branch shallow checkout without tags for build inputs.
+**One care journey, five perspectives.**
 
-See [the architecture decision and containment checklist](docs/adr/0001-baseline.md). Real data and deployment remain blocked.
+Explore how patients, coaches, providers, administrators and research teams move through a shared care workspace.
+
+[Try the demo](#try-the-demo) &nbsp; / &nbsp; [Screen gallery](#screen-gallery) &nbsp; / &nbsp; [Architecture](#architecture) &nbsp; / &nbsp; [Run locally](#run-locally) &nbsp; / &nbsp; [Contribute](#contribute)
+
+</div>
+
+> [!IMPORTANT]
+> **Synthetic preview.** Use invented data only. The role selector changes navigation and grants no permissions. Authentication, clinical workflows and access controls are still in development. Never use this build for patient care.
+
+## Overview
+
+A patient wants a coach, records a reading and books a follow-up. What should each member of the care team see along the way? Healthlink is building toward that journey, with separate spaces for everyday care and clinical research.
+
+Today you can explore five responsive workspaces, switch between East and West clinics, and see how the app handles an unavailable service. The API checks database readiness. The screens intentionally contain no medical records.
+
+<table>
+<tr><th width="26%">Patient &middot; Mobile</th><th>Coach &middot; Desktop</th></tr>
+<tr>
+<td><img src="docs/screens/patient.png" alt="Patient More menu with Care team, Learn, Trials, Surveys and Profile"></td>
+<td><img src="docs/screens/coach.png" alt="Coach queue with desktop sidebar and an empty state"><br><br>
+<strong>Try the same task from two perspectives</strong><br>
+Open <strong>More &rarr; Care team</strong> as a patient. Switch the role to <strong>Coach</strong> to see the queue. Change the clinic to <strong>West</strong> and watch the workspace reset.
+</td>
+</tr>
+</table>
+
+## Try the demo
+
+**No database or account required.** Use Bash or WSL, Git, Python 3, Node.js 22.16+ and npm. The command below selects the preview branch while the rebuild is under review. After it merges, use `main` if the preview branch has been deleted.
+
+```bash
+git clone --depth 1 --single-branch --no-tags --branch feature/02-platform-shell \
+  https://github.com/yash-ranjan-124/HealthlinkApp.git
+cd HealthlinkApp/apps/web
+npm ci
+npm run stories
+python3 -m http.server 6006 --bind 127.0.0.1 --directory dist/stories
+```
+
+Python 3 serves the static files. Open [Patient preview](http://127.0.0.1:6006/?path=/story/shell--empty) or [Coach preview](http://127.0.0.1:6006/?path=/story/shell--staff). Use the **Role** menu to change perspectives. Resize the window to move between the bottom bar, compact rail and desktop sidebar.
+
+In Storybook, compare **Loading**, **Error State** and **Denied**. These are fixed examples. To exercise a real retry, [run the API and web app together](#run-locally).
+
+## Screen gallery
+
+Captured from the web build with simulated readiness responses. Select a screenshot to enlarge it.
+
+| Workspace | What to explore |
+| --- | --- |
+| [Patient](docs/screens/patient.png) | Today, Health, Visits, Inbox and the More menu |
+| [Coach](docs/screens/coach.png) | Queue, Patients, Calendar, Inbox and Resources |
+| [Provider](docs/screens/provider.png) | Review, Patients, Calendar, Inbox and Research |
+| [Admin](docs/screens/admin.png) | Overview, People, Access, Trials, Reports, Settings and Audit |
+| [Research](docs/screens/research.png) | Studies, Screening, Visits and Exceptions |
+
+<details>
+<summary><strong>See provider, admin, research and recovery screens</strong></summary>
+
+| Provider review | Admin overview |
+| --- | --- |
+| ![Provider review on a tablet](docs/screens/provider.png) | ![Admin overview with desktop navigation](docs/screens/admin.png) |
+| **Research studies** | **Service recovery** |
+| ![Research studies workspace](docs/screens/research.png) | ![Service unavailable with a Retry button](docs/screens/retry.png) |
+
+</details>
+
+## Architecture
+
+The browser asks one question on startup. Can the API reach a database at the expected migration revision?
+
+```mermaid
+flowchart LR
+    UI["React + MUI"] --> Store["Redux Toolkit"]
+    Store -->|Axios| Proxy["Vite dev proxy"]
+    Proxy -->|GET /health/ready| API["FastAPI"]
+    API --> Session["SQLAlchemy session"]
+    Session -->|psycopg| DB[("PostgreSQL")]
+    Migration["Alembic"] -->|schema changes| DB
+    API -.->|OpenAPI schema| Types["Generated TypeScript"]
+    Types -.-> Store
+```
+
+**At runtime** the [web client](apps/web/src/store.ts) requests readiness through Vite. The [API](apps/api/healthlink/main.py) opens a request-scoped [database session](apps/api/healthlink/platform/db.py) and reads the Alembic revision. A successful response unlocks the empty workspace. A failed check offers **Retry**.
+
+**During development** [contracts.sh](contracts.sh) turns the FastAPI schema into [TypeScript definitions](packages/contracts/api.d.ts). CI regenerates them to catch drift. Storybook renders the [workspace component](apps/web/src/Shell.tsx) independently.
+
+## Run locally
+
+Start at the repository root. From the demo directory, run `cd ../..`. Use Python 3.12+, uv and an **empty disposable PostgreSQL database**. The database role needs permission to create a schema. Keep credentials outside Git.
+
+### 1. Start the API
+
+This example uses a local PostgreSQL socket with an existing developer role. If you already have a disposable database, skip `createdb` and set `DATABASE_URL` for that database using the `postgresql+psycopg` driver.
+
+```bash
+createdb healthlink_demo
+export DATABASE_URL='postgresql+psycopg:///healthlink_demo'
+uv sync --locked
+uv run alembic upgrade head
+uv run uvicorn healthlink.main:app --app-dir apps/api --no-access-log
+```
+
+### 2. Start the web app
+
+In a second terminal at the repository root, run the following commands. Skip `npm ci` if you already installed the demo dependencies.
+
+```bash
+cd apps/web
+npm ci
+npm run dev
+```
+
+Open [Healthlink](http://localhost:5173) and [interactive API docs](http://127.0.0.1:8000/docs). Vite forwards health requests to port 8000.
+
+### 3. Check the connection
+
+```bash
+curl -i http://127.0.0.1:8000/health/live
+curl -i http://127.0.0.1:8000/health/ready
+```
+
+| Endpoint | Expected result | If it fails |
+| --- | --- | --- |
+| `/health/live` | `200 {"status":"ok"}` when FastAPI responds | Check the API terminal and port 8000. |
+| `/health/ready` | `200 {"status":"ok"}` at revision `0001` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
+
+**Try recovery.** Stop Uvicorn and reload the web app. Wait for **Service unavailable**, restart Uvicorn in the same terminal and select **Retry**. The empty workspace should return.
+
+## Roadmap
+
+| Stage | Scope | Status |
+| --- | --- | --- |
+| Foundation | Synthetic fixtures, role navigation, health checks, migrations and CI | Available in this preview |
+| Identity and access | Sign-in, MFA, clinic boundaries, audit and session revocation | Planned |
+| Care coordination | Profiles, staff verification, coach requests, acceptance and assignment end | Planned |
+| Monitoring and scheduling | Readings, alert review, appointments, reminders and follow-up | Planned |
+| Operations and research | Reporting, privacy workflows, study enrollment, visits and exports | Planned |
+| Clinical AI | Evidence review and human oversight | Requires separate validation |
+
+## Contribute
+
+Start with the [developer guide](docs/development.md), [theme](apps/web/src/design-system/theme.ts), [component stories](apps/web/src/Shell.stories.tsx) or [synthetic fixtures](tests/fixtures/pilot.json). Fixtures are test inputs. They do not create accounts.
+
+For UI changes, include the role, viewport, keyboard steps and synthetic screenshots in your pull request. For API changes, include tests, regenerated contracts and any migration or rollback steps.
+
+> [!WARNING]
+> Legacy history contains sensitive material. Keep clones shallow, never run the old server and avoid publishing Git archives, credentials or personal data. Read the [retirement decision and release gates](docs/adr/0001-baseline.md) before working with historical versions.

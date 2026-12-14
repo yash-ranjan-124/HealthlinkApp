@@ -13,4 +13,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test
+      - run: node --test tests/baseline.test.cjs
+  platform:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:${{ github.run_id }}@localhost/postgres
+      STORYBOOK_DISABLE_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run alembic upgrade head && uv run pytest tests
+      - run: uv run alembic downgrade base && uv run alembic upgrade head
+      - run: npm ci --prefix apps/web
+      - run: bash contracts.sh && git diff --exit-code packages/contracts
+      - run: npm run build --prefix apps/web
+      - run: cd apps/web && npx playwright install --with-deps chromium --only-shell && npm test
+      - run: npm run stories --prefix apps/web
