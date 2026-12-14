@@ -23,9 +23,9 @@ def revoke(db: Session, key: str):
     db.execute(delete(BrowserSession).where(BrowserSession.digest == key))
 
 
-def issue(db: Session, key: str, issuer: str, subject: str, staff: bool, expiry: int):
+def issue(db: Session, key: str, issuer: str, subject: str, staff: bool, expiry: int, auth_time=None):
     db.execute(insert(BrowserSession).values(
-        digest=key, issuer=issuer, subject=subject, staff=staff,
+        digest=key, auth_time=auth_time, issuer=issuer, subject=subject, staff=staff,
         expires_at=datetime.fromtimestamp(expiry, UTC),
     ))
 
@@ -36,5 +36,5 @@ def touch(db: Session, key: str, issuer: str):
         BrowserSession.expires_at > func.now(),
         BrowserSession.touched_at > func.now() - timedelta(minutes=2),
     ).values(touched_at=func.now()).returning(
-        BrowserSession.subject, BrowserSession.staff
+        BrowserSession.subject, BrowserSession.staff, BrowserSession.auth_time
     )).first()

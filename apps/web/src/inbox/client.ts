@@ -3,6 +3,7 @@ type Schema = components["schemas"];
 export type Thread = Schema["ThreadView"];
 export type Item = Schema["MessageView"];
 export interface Mailbox {
+  seen?(id: string, position: number): Promise<void>;
   list(): Promise<Thread[]>;
   read(id: string, after: number): Promise<Item[]>;
   send(id: string, body: string, key: string): Promise<number>;
@@ -17,6 +18,8 @@ type Request = <T>(
 export function mailbox(request: Request, base: string): Mailbox {
   const path = (id: string) => "/threads/" + id + "/messages";
   return {
+    seen: (id, position) =>
+      request(path(id).replace("/messages", "/seen/") + position, "POST"),
     list: () => request("/inbox"),
     read: (id, after) => request(path(id) + "?after=" + after),
     send: (id, body, key) =>

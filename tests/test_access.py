@@ -590,3 +590,52 @@ def test_inbox_replay_cursor_and_revocation(coaching):
     patient.post(base + "/assignments/" + key + "/end").raise_for_status()
     assert staff.get(path).status_code == 403
     assert patient.post(path, headers=token, json={"body": "Demo"}).status_code == 403
+
+
+def test_care_workflows(coaching, clinic):
+    patient, base, coach, body = coaching
+    east, _, provider_id, _, person = clinic
+    staff = TestClient(app, base_url=origin, headers=headers(coach))
+    doctor = TestClient(app, base_url=origin, headers=headers(provider_id))
+    thread = patient.post(base + "/care-requests", json=body).json()
+    staff.post(base + "/care-requests/" + thread + "/accept").raise_for_status()
+    key = str(uuid4())
+    args = dict(c=east, p=person, d=provider_id, k=key)
+    with engine().begin() as db:
+        db.execute(text("INSERT INTO healthlink.role_grant(clinic_id,actor,kind,seeded) VALUES (:c,:d,'provider',true)"), args)
+        db.execute(text("""INSERT INTO healthlink.care_plan
+            (clinic_id,plan_id,patient,provider,patient_label,source,goal,medication,due_at,may_sign)
+            VALUES (:c,:k,:p,:d,'Demo','Demo reading','Demo goal','Sample A',now(),true)"""), args)
+    assert staff.get(base + "/reviews").status_code == 403
+    assert doctor.get(base + "/reviews").json()[0]["allergies"] is None
+    assert patient.get(base + "/me/plan").json()["items"] == []
+    approval = base + "/care-plans/" + key + "/approve"
+    reason = dict(version=1, rationale="Reviewed synthetic snapshot")
+    assert doctor.post(approval, json=reason).status_code == 403
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.browser_session SET auth_time=floor(extract(epoch from now())) WHERE subject=:s"),
+                   dict(s=str(provider_id)))
+    assert doctor.post(approval, json={**reason, "version": 2}).status_code == 409
+    doctor.post(approval, json=reason).raise_for_status()
+    assert doctor.post(approval, json=reason).status_code == 409
+    assert patient.get(base + "/me/plan").json()["items"][0]["status"] == "unreported"
+    patient.patch(base + "/me/preferences", json={"muted": True}).raise_for_status()
+    assert patient.get(base + "/me/plan").json()["muted"]
+    path = base + "/adherence-events"
+    for _ in range(2):
+        patient.post(path, json=dict(plan_id=key, result="taken")).raise_for_status()
+    assert patient.post(path, json=dict(plan_id=key, result="skipped")).status_code == 409
+    assert staff.get(base + "/coach/plans").json()[0]["items"][0]["status"] == "taken"
+    task = dict(assignment=thread, note="Demo check-in", due_at="2030-01-02T10:00:00Z")
+    token = command()
+    for _ in range(2):
+        staff.post(base + "/tasks", headers=token, json=task).raise_for_status()
+    messages = base + "/threads/" + thread
+    staff.post(messages + "/messages", headers=command(), json={"body":"Demo"}).raise_for_status()
+    today = patient.get(base + "/me/today").json()
+    assert today["unread"] == 1 and len(today["tasks"]) == 1
+    patient.post(messages + "/seen/1").raise_for_status()
+    assert patient.get(base + "/me/today").json()["unread"] == 0
+    patient.post(base + "/assignments/" + thread + "/end").raise_for_status()
+    assert staff.get(base + "/coach/plans").json() == []
+    assert staff.post(base + "/tasks", headers=command(), json=task).status_code == 403

@@ -18,6 +18,7 @@ class Challenge(Base):
 
 
 class BrowserSession(Base):
+    auth_time: Mapped[int | None]
     __tablename__ = "browser_session"
     digest: Mapped[str] = mapped_column(primary_key=True)
     issuer: Mapped[str]
@@ -284,3 +285,55 @@ class Message(Base):
     nonce: Mapped[UUID]
     body: Mapped[str]
     sent_at: Mapped[datetime]
+
+
+class CarePlan(Base):
+    __tablename__ = "care_plan"
+    __table_args__ = (member_key("patient"), member_key("provider"))
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    plan_id: Mapped[UUID] = mapped_column(primary_key=True)
+    patient: Mapped[UUID]
+    provider: Mapped[UUID]
+    patient_label: Mapped[str]
+    allergies: Mapped[str | None]
+    source: Mapped[str]
+    goal: Mapped[str]
+    medication: Mapped[str]
+    due_at: Mapped[datetime]
+    version: Mapped[int]
+    may_sign: Mapped[bool]
+    active: Mapped[bool]
+    approved_at: Mapped[datetime | None]
+    rationale: Mapped[str | None]
+
+
+class Adherence(Base):
+    __tablename__ = "adherence"
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    plan_id: Mapped[UUID] = mapped_column(primary_key=True)
+    result: Mapped[str]
+    recorded_at: Mapped[datetime]
+
+
+class PlanPreference(Base):
+    __tablename__ = "plan_preference"
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    patient: Mapped[UUID] = mapped_column(primary_key=True)
+    muted: Mapped[bool]
+
+
+class FollowUp(Base):
+    __tablename__ = "follow_up"
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    task_id: Mapped[UUID] = mapped_column(primary_key=True)
+    assignment: Mapped[UUID]
+    note: Mapped[str]
+    due_at: Mapped[datetime]
+
+
+class Seen(Base):
+    __tablename__ = "seen"
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    thread: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    position: Mapped[int]

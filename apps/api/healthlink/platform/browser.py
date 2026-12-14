@@ -39,6 +39,8 @@ def login(action: Literal["login", "register", "recover"] = "login",
     params = dict(client_id=config.client, redirect_uri=config.callback, response_type="code",
                   scope="openid email", state=state, nonce=digest("nonce:" + secret),
                   code_challenge=digest(secret), code_challenge_method="S256")
+    if action == "login":
+        params["max_age"] = 0
     if action == "recover":
         params["prompt"] = "login"
     endpoint = "/registrations" if action == "register" else "/auth"
@@ -60,10 +62,10 @@ def callback(request: Request, config: Provider = Depends(provider), db: Session
     db.commit()
     if not consumed:
         raise HTTPException(401, "Sign-in failed")
-    subject, staff, expiry = exchange(config, code, secret, digest("nonce:" + secret))
+    subject, staff, expiry, auth_time = exchange(config, code, secret, digest("nonce:" + secret))
     sid = secrets.token_urlsafe(48)
     sessions.revoke(db, digest(request.cookies.get(SESSION, "")))
-    sessions.issue(db, digest(sid), config.issuer, subject, staff, expiry)
+    sessions.issue(db, digest(sid), config.issuer, subject, staff, expiry, auth_time)
     db.commit()
     result = RedirectResponse(config.origin + "/start", 303)
     result.delete_cookie(FLOW, **COOKIE)
