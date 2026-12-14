@@ -10,7 +10,7 @@ import {
 import { usePanel } from "./usePanel";
 import type { Plans, Plan, Proposal, Roster } from "./client";
 type Props = { api: { plans: Plans } };
-type Controls = {
+export type Controls = {
   busy: boolean;
   change: (action: () => Promise<void>) => Promise<void>;
 };
@@ -19,7 +19,7 @@ const date = (value: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
-function Panel<T>({
+export function Panel<T>({
   load,
   children,
 }: {

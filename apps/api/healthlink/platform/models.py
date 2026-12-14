@@ -337,3 +337,78 @@ class Seen(Base):
     thread: Mapped[UUID] = mapped_column(primary_key=True)
     actor: Mapped[UUID] = mapped_column(primary_key=True)
     position: Mapped[int]
+
+
+class ClinicRow:
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True, sort_order=-1)
+
+
+class Reviewer(ClinicRow, Base):
+    __tablename__ = "reviewer"
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    privacy: Mapped[bool]
+    feedback: Mapped[bool]
+
+
+class Resource(ClinicRow, Base):
+    __tablename__ = "resource"
+    resource_id: Mapped[UUID] = mapped_column(primary_key=True)
+    title: Mapped[str]
+    content: Mapped[str]
+    source: Mapped[str]
+    language: Mapped[str]
+    tag: Mapped[str | None]
+    reviewed: Mapped[datetime | None]
+    expires: Mapped[datetime]
+
+
+class FeedChoice(ClinicRow, Base):
+    __tablename__ = "feed_choice"
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    personalized: Mapped[bool]
+
+
+class Submission(ClinicRow, Base):
+    __tablename__ = "submission"
+    receipt: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID]
+    kind: Mapped[str]
+    answer: Mapped[str]
+    created: Mapped[datetime]
+
+
+class CaseAction(ClinicRow, Base):
+    __tablename__ = "case_action"
+    receipt: Mapped[UUID] = mapped_column(primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    owner: Mapped[UUID]
+    state: Mapped[str]
+    evidence: Mapped[str]
+    created: Mapped[datetime]
+
+
+class Encounter(ClinicRow, Base):
+    __tablename__ = "encounter"
+    plan_id: Mapped[UUID] = mapped_column(primary_key=True)
+    provider: Mapped[UUID]
+    version: Mapped[int]
+    note: Mapped[str]
+    outcome: Mapped[str]
+    referral: Mapped[str]
+    feedback: Mapped[str]
+    draft: Mapped[str]
+
+
+class Setting(ClinicRow, Base):
+    __tablename__ = "setting"
+    version: Mapped[int]
+    survey_open: Mapped[bool]
+
+
+class ReportSnapshot(ClinicRow, Base):
+    __tablename__ = "report_snapshot"
+    report_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID]
+    days: Mapped[int]
+    cohort: Mapped[int | None]
+    created: Mapped[datetime]

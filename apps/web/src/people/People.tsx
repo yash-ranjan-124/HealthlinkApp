@@ -1,3 +1,10 @@
+import { Learn, Surveys } from "../operations/Patient";
+import {
+  Privacy,
+  FeedbackQueue,
+  Overview,
+  Encounters,
+} from "../operations/Staff";
 import {
   Today,
   PatientPlan,
@@ -284,6 +291,12 @@ function Invitations({ api }: Props) {
   );
 }
 export const pages = {
+  "/learn": { title: "Learn", View: Learn },
+  "/surveys": { title: "Surveys and feedback", View: Surveys },
+  "/admin/overview": { title: "Clinic overview", View: Overview },
+  "/admin/privacy": { title: "Privacy cases", View: Privacy },
+  "/admin/feedback": { title: "Feedback queue", View: FeedbackQueue },
+  "/provider/encounters": { title: "Encounters", View: Encounters },
   "/today": { title: "Today", View: Today },
   "/health/plan": { title: "Care plan", View: PatientPlan },
   "/provider/review": { title: "Plan review", View: PlanReviews },
