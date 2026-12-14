@@ -139,3 +139,33 @@ class Invitation(Base):
     kind: Mapped[str]
     expires_at: Mapped[datetime]
     revoked: Mapped[bool]
+
+
+class CoachSkill(Base):
+    __tablename__ = "coach_skill"
+    __table_args__ = (member_key("coach"),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    coach: Mapped[UUID] = mapped_column(primary_key=True)
+    skill: Mapped[str] = mapped_column(primary_key=True)
+    approved: Mapped[bool]
+
+
+class CareRequest(Base):
+    __tablename__ = "care_request"
+    __table_args__ = (
+        ForeignKeyConstraint(["clinic_id", "patient", "condition_id"],
+                             ["condition_entry.clinic_id", "condition_entry.actor", "condition_entry.entry_id"]),
+        ForeignKeyConstraint(["clinic_id", "coach", "skill"],
+                             ["coach_skill.clinic_id", "coach_skill.coach", "coach_skill.skill"]),
+    )
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    request_id: Mapped[UUID] = mapped_column(primary_key=True)
+    patient: Mapped[UUID]
+    coach: Mapped[UUID]
+    condition_id: Mapped[UUID]
+    skill: Mapped[str]
+    status: Mapped[str]
+    reason: Mapped[str | None]
+    created_at: Mapped[datetime]
+    accepted_at: Mapped[datetime | None]
+    ended_at: Mapped[datetime | None]

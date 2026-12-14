@@ -240,3 +240,100 @@ def test_invitation_lifecycle(patient_workspace):
     assert client.delete(path + "/" + result.json()).status_code == 204
     assert client.get(path).json()[0]["revoked"]
     assert client.post(path, json=body).status_code == 201
+
+
+@pytest.fixture
+def coaching(patient_workspace):
+    patient, base, admin, coach, west = patient_workspace
+    clinic_id = base.split("/")[-1]
+    entry = uuid4()
+    with engine().begin() as db:
+        db.execute(text("INSERT INTO healthlink.coach_skill VALUES (:c,:a,'Activity',true)"),
+                   dict(c=clinic_id, a=coach))
+    patient.patch(base + "/me/profile", headers={"if-match": '"0"'},
+                  json=dict(display_name="Demo patient", language="English")).raise_for_status()
+    for key, label in [(entry, "Activity"), (uuid4(), "Other")]:
+        patient.post(base + "/me/conditions", headers={"idempotency-key": str(key)},
+                     json=dict(label=label, effective="2024-01-01")).raise_for_status()
+    return patient, base, coach, dict(condition_id=str(entry), coach=str(coach))
+
+
+def test_concurrent_accept_and_end(coaching):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    patient, base, coach, body = coaching
+    path = base + "/care-requests"
+    assert patient.post(base + "/coach-search", json={"condition_id": body["condition_id"]}).json()[0]["coach"] == str(coach)
+    key = patient.post(path, json=body).json()
+    assert patient.post(path, json=body).status_code == 409
+    assert patient.post(path + "/" + key + "/accept").status_code == 403
+    queue = base + "/assignments"
+    chart = queue + "/" + key + "/chart"
+    staff = TestClient(app, base_url=origin, headers=headers(coach))
+    assert staff.get(chart).status_code == 403
+    assert staff.get(queue).json() == []
+    assert staff.get(queue + "?status=pending").json()[0]["display_name"] is None
+    other_session = uuid4()
+    with engine().begin() as db:
+        db.execute(text("""
+            INSERT INTO healthlink.browser_session (digest, issuer, subject, staff, expires_at)
+            VALUES (:digest,:issuer,:subject,true,now()+interval '5 minutes')
+        """),dict(digest=digest(str(other_session)),issuer=issuer,subject=str(coach)))
+    gate = Barrier(2)
+
+    def accept(sid):
+        client = TestClient(app, base_url=origin, headers=headers(sid))
+        gate.wait(timeout=10)
+        return client.post(path + "/" + key + "/accept").status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(accept, [coach, other_session])) == [204, 409]
+    assert len(staff.get(queue).json()) == 1
+    assert staff.get(queue + "?after=" + key).json() == []
+    assert staff.get(chart).json() == dict(display_name="Demo patient", language="English",
+        label="Activity", effective="2024-01-01", source="Self-reported")
+    assert staff.post(queue + "/" + key + "/end").status_code == 204
+    assert staff.get(chart).status_code == 403
+    assert staff.get(queue).json() == []
+    assert patient.get(path).json()[0]["status"] == "ended"
+    with engine().connect() as db:
+        assert db.scalar(text("""
+            SELECT count(*) FROM healthlink.audit_event a JOIN healthlink.outbox o
+            ON a.request_id=o.event_id WHERE reference=:key AND kind='care.accepted'
+        """), {"key": key}) == 1
+
+
+def test_withdraw_decline_and_capacity(coaching, monkeypatch):
+    from healthlink.modules.care import service
+    patient, base, coach, body = coaching
+    path = base + "/care-requests"
+    assert patient.post(path, json={**body, "condition_id": str(uuid4())}).status_code == 403
+    first = path + "/" + patient.post(path, json=body).json()
+    assert patient.post(first + "/withdraw").status_code == 204
+    staff = TestClient(app, base_url=origin, headers=headers(coach))
+    assert staff.post(first + "/accept").status_code == 409
+    second = path + "/" + patient.post(path, json=body).json()
+    monkeypatch.setattr(service, "CAPACITY", 0)
+    assert staff.post(second + "/accept").status_code == 409
+    assert staff.post(second + "/decline", json={"reason":"At capacity"}).status_code == 204
+    assert patient.get(path).json()[0]["reason"] == "At capacity"
+
+
+def test_coach_rls_only_selected_entry_until_patient_ends(coaching):
+    patient, base, coach, body = coaching
+    key = patient.post(base + "/care-requests", json=body).json()
+    staff = TestClient(app, base_url=origin, headers=headers(coach))
+
+    def visible():
+        with engine().begin() as db:
+            db.execute(text("SET LOCAL ROLE hl_api"))
+            db.execute(text("SELECT set_config('hl.clinic',:c,true),set_config('hl.actor',:a,true)"),
+                       {"c": base.split("/")[-1], "a": str(coach)})
+            return db.scalars(text("SELECT label FROM healthlink.condition_entry")).all()
+
+    assert visible() == []
+    assert staff.post(base + "/care-requests/" + key + "/accept").status_code == 204
+    assert visible() == ["Activity"]
+    assert patient.post(base + "/assignments/" + key + "/end").status_code == 204
+    assert visible() == []

@@ -37,7 +37,7 @@ class Scope:
         raise HTTPException(status, "Access unavailable", headers={"X-Request-ID": str(self.request_id)})
 
 
-def authorize(action, admin=False, patient=False):
+def authorize(action, admin=False, patient=False, coach=False):
     def policy(clinic_id: UUID, request: Request, response: Response,
                config: Provider = Depends(provider), db: Session = Depends(session)):
         if not grants.runtime_allowed(db):
@@ -58,7 +58,7 @@ def authorize(action, admin=False, patient=False):
         if not principal.active:
             scope.deny()
         scope.roles = grants.active_roles(db, clinic_id, scope.actor, identity.staff)
-        if (not scope.roles or (admin and "admin" not in scope.roles)
+        if (not scope.roles or (coach and "coach" not in scope.roles) or (admin and "admin" not in scope.roles)
                 or (patient and "patient" not in scope.roles)):
             scope.deny()
         if request.method != "GET" and not valid_csrf(request, config.origin, sid):
