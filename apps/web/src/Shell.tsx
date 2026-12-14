@@ -227,7 +227,7 @@ export function Shell({
                 sx={{ borderRadius: "16px", p: 3, minHeight: 180 }}
               >
                 {status === "loading" ? (
-                  <Typography role="status">Connecting?</Typography>
+                  <Typography role="status">Connecting...</Typography>
                 ) : page === "More" ? (
                   <Stack alignItems="start">
                     {more.map((name) => (
@@ -242,6 +242,9 @@ export function Shell({
                     <Typography mt={1} color="text.secondary">
                       This preview has no records for {clinic} clinic.
                     </Typography>
+                    <Button href="/start" sx={{ mt: 2 }}>
+                      Account sign-in
+                    </Button>
                   </>
                 )}
               </Paper>

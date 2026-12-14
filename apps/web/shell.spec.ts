@@ -45,3 +45,33 @@ test("retry after outage", async ({ page }) => {
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("No data yet")).toBeVisible();
 });
+
+test("PT01 signed-out options and recovery", async ({ page }) => {
+  await page.route("**/me", (route) => route.fulfill({ status: 401 }));
+  await page.goto("/start");
+  await expect(
+    page.getByRole("link", { name: "Recover access" }),
+  ).toHaveAttribute("href", "/auth/login?action=recover");
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByLabel("Clinic")).toHaveCount(0);
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
+  ).toEqual([]);
+});
+test("PT01 logout clears profile", async ({ page }) => {
+  let guest = false;
+  await page.route("**/me", (route) =>
+    route.fulfill(
+      guest
+        ? { status: 401 }
+        : { json: { account: "patient", csrf: "sample" } },
+    ),
+  );
+  await page.route("**/auth/logout", (route) => {
+    guest = route.request().headers()["x-csrf-token"] === "sample";
+    return route.fulfill({ status: guest ? 204 : 403 });
+  });
+  await page.goto("/start");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+});

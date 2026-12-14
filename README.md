@@ -35,7 +35,7 @@ Open <strong>More &rarr; Care team</strong> as a patient. Switch the role to <st
 **No database or account required.** Use Bash or WSL, Git, Python 3, Node.js 22.16+ and npm. The command below selects the preview branch while the rebuild is under review. After it merges, use `main` if the preview branch has been deleted.
 
 ```bash
-git clone --depth 1 --single-branch --no-tags --branch feature/02-platform-shell \
+git clone --depth 1 --single-branch --no-tags --branch feature/03-identity-sessions \
   https://github.com/yash-ranjan-124/HealthlinkApp.git
 cd HealthlinkApp/apps/web
 npm ci
@@ -48,6 +48,8 @@ Python 3 serves the static files. Open [Patient preview](http://127.0.0.1:6006/?
 In Storybook, compare **Loading**, **Error State** and **Denied**. These are fixed examples. To exercise a real retry, [run the API and web app together](#run-locally).
 
 ## Screen gallery
+
+[Account sign-in](docs/screens/start.png) is available at `/start` in the full app. Read the [provider setup and testing guide](docs/identity.md) to connect a synthetic realm.
 
 Captured from the web build with simulated readiness responses. Select a screenshot to enlarge it.
 
@@ -79,6 +81,9 @@ flowchart LR
     UI["React + MUI"] --> Store["Redux Toolkit"]
     Store -->|Axios| Proxy["Vite dev proxy"]
     Proxy -->|GET /health/ready| API["FastAPI"]
+    UI -->|Account actions| Auth["FastAPI session routes"]
+    Auth -->|Code + PKCE| IdP["Configured identity provider"]
+    Auth --> Session
     API --> Session["SQLAlchemy session"]
     Session -->|psycopg| DB[("PostgreSQL")]
     Migration["Alembic"] -->|schema changes| DB
@@ -128,7 +133,7 @@ curl -i http://127.0.0.1:8000/health/ready
 | Endpoint | Expected result | If it fails |
 | --- | --- | --- |
 | `/health/live` | `200 {"status":"ok"}` when FastAPI responds | Check the API terminal and port 8000. |
-| `/health/ready` | `200 {"status":"ok"}` at revision `0001` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
+| `/health/ready` | `200 {"status":"ok"}` at revision `0002` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
 
 **Try recovery.** Stop Uvicorn and reload the web app. Wait for **Service unavailable**, restart Uvicorn in the same terminal and select **Retry**. The empty workspace should return.
 
@@ -137,7 +142,8 @@ curl -i http://127.0.0.1:8000/health/ready
 | Stage | Scope | Status |
 | --- | --- | --- |
 | Foundation | Synthetic fixtures, role navigation, health checks, migrations and CI | Available in this preview |
-| Identity and access | Sign-in, MFA, clinic boundaries, audit and session revocation | Planned |
+| [Identity preview](docs/identity.md) | Hosted login, verified contact, staff MFA claim checks and revocable sessions | Requires a configured provider |
+| Clinic access | Membership, authorization and audit | Planned |
 | Care coordination | Profiles, staff verification, coach requests, acceptance and assignment end | Planned |
 | Monitoring and scheduling | Readings, alert review, appointments, reminders and follow-up | Planned |
 | Operations and research | Reporting, privacy workflows, study enrollment, visits and exports | Planned |
