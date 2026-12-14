@@ -271,3 +271,111 @@ test("CC01 accept, inspect, then clear stale chart on denial", async ({
   await expect(page.getByText(/Self-reported/)).toHaveCount(0);
   await expect(page.getByText("Alex Demo")).toHaveCount(0);
 });
+
+test("PT05 records, plots and corrects a reading without filling missing days", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const timestamp = (days: number) =>
+    new Date(Date.now() - days * 86400000).toISOString();
+  let rows = [1, 3, 5, 15].map((day, i) => ({
+    metric: "weight",
+    unit: "kg",
+    value: 68 + i,
+    observed_at: timestamp(day),
+    source: "manual",
+    reading_id: String(i),
+  }));
+  await page.route("**/care-requests", (r) =>
+    r.fulfill({
+      json: [
+        {
+          status: "accepted",
+          request_id: "assignment",
+          display_name: "Jordan Reed",
+          skill: "Activity",
+        },
+      ],
+    }),
+  );
+  await page.route("**/patients/me/timeline?*", (r) =>
+    r.fulfill({ json: rows }),
+  );
+  let saves = 0;
+  await page.route("**/patients/me/observations", (r) => {
+    const payload = r.request().postDataJSON();
+    const id = r.request().headers()["idempotency-key"];
+    expect(id).toBeTruthy();
+    expect(payload.assignment).toBe("assignment");
+    rows = [
+      { ...payload, reading_id: id },
+      ...rows.filter((x) => x.reading_id !== payload.replaces),
+    ];
+    saves++;
+    return r.fulfill({ status: 201, json: id });
+  });
+  await page.goto("/health/readings");
+  await expect(page.locator("svg circle")).toHaveCount(3);
+  await verify(page, "readings");
+  await page.getByText("30 days").click();
+  await expect(page.locator("svg circle")).toHaveCount(4);
+  await page.getByLabel("Share with").selectOption("assignment");
+  await page.getByRole("spinbutton").fill("66.2");
+  await page.getByText("Save reading").click();
+  await expect(page.getByText("66.2 kg", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Correct reading" }).first().click();
+  await page.getByRole("spinbutton").fill("65.9");
+  await page.getByText("Save correction").click();
+  await expect(page.getByText("65.9 kg (corrected)")).toBeVisible();
+  await expect(page.locator("svg circle")).toHaveCount(5);
+  expect(saves).toBe(2);
+  await page.getByLabel("Metric").selectOption("pulse");
+  await expect(page.getByText("No measurements in this period.")).toBeVisible();
+});
+
+test("CC02 overdue review needs separate acknowledgement and resolution", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 760 });
+  await page.route("**/me", (r) =>
+    r.fulfill({ json: { account: "staff", csrf: "demo" } }),
+  );
+  let ack = false,
+    done = false;
+  await page.route("**/api/v1/clinics/*/alerts", (r) =>
+    r.fulfill({
+      json: [
+        {
+          event_id: "one",
+          display_name: "Alex Demo",
+          metric: "weight",
+          unit: "kg",
+          value: 68,
+          observed_at: "2026-12-01T10:00:00Z",
+          source: "manual",
+          due_at: "2026-12-02T10:00:00Z",
+          overdue: !ack,
+          acknowledged_at: ack ? "saved" : null,
+          resolved_at: done ? "saved" : null,
+          outcome: done ? "Reviewed" : null,
+        },
+      ],
+    }),
+  );
+  await page.route("**/alerts/one/acknowledge", (r) => {
+    ack = true;
+    return r.fulfill({ status: 204 });
+  });
+  await page.route("**/alerts/one/resolve", (r) => {
+    done = true;
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto("/coach/alerts");
+  await expect(page.getByText("Acknowledgement overdue")).toBeVisible();
+  await verify(page, "reviews");
+  await page.getByRole("button", { name: "Acknowledge" }).click();
+  await expect(page.getByText(/Awaiting resolution/)).toBeVisible();
+  expect(done).toBe(false);
+  await page.getByText("Resolve: Reviewed").click();
+  await expect(page.getByText("Resolved: Reviewed")).toBeVisible();
+});

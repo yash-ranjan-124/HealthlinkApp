@@ -1,3 +1,4 @@
+import { monitoring } from "../readings/client";
 import { careClient, type CareClient } from "../care/client";
 import axios from "axios";
 import type { components } from "../../../../packages/contracts/api";
@@ -16,6 +17,7 @@ export class ClinicError extends Error {
   }
 }
 export interface PeopleClient {
+  monitor: ReturnType<typeof monitoring>;
   care: CareClient;
   profile(): Promise<Profile>;
   save(input: Edit, version: number): Promise<Profile>;
@@ -62,6 +64,7 @@ export function peopleClient(sessions: SessionClient): PeopleClient {
   }
   return {
     care: careClient(request),
+    monitor: monitoring(request),
     profile: () => request("/me/profile"),
     save: (input, version) =>
       request("/me/profile", "PATCH", input, {

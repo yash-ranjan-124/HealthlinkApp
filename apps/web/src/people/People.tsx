@@ -1,3 +1,5 @@
+import { Readings } from "../readings/Readings";
+import { Reviews } from "../readings/Reviews";
 import { CoachQueue } from "../care/Coach";
 import { PatientCarePanel } from "../care/Patient";
 import { useRef, useState } from "react";
@@ -274,6 +276,8 @@ function Invitations({ api }: Props) {
   );
 }
 export const pages = {
+  "/health/readings": { title: "My readings", View: Readings },
+  "/coach/alerts": { title: "Reading reviews", View: Reviews },
   "/coach/queue": { title: "Coach queue", View: CoachQueue },
   "/health/history": { title: "Health history", View: History },
   "/care-team": { title: "Care team", View: Directory },

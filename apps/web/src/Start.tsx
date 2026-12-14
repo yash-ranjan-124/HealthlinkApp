@@ -89,11 +89,13 @@ export function Start({ state, failed, retry, signOut }: Props) {
                 {state === "patient" ? (
                   <>
                     <Button href="/health/history">Health history</Button>
+                    <Button href="/health/readings">My readings</Button>
                     <Button href="/care-team">Care team</Button>
                   </>
                 ) : (
                   <>
                     <Button href="/coach/queue">Coach queue</Button>
+                    <Button href="/coach/alerts">Reading reviews</Button>
                     <Button href="/admin/people">People (admins only)</Button>
                   </>
                 )}

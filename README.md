@@ -35,7 +35,7 @@ Open <strong>More &rarr; Care team</strong> as a patient. Switch the role to <st
 **No database or account required.** Use Bash or WSL, Git, Python 3, Node.js 22.16+ and npm. The command below selects the preview branch while the rebuild is under review. After it merges, use `main` if the preview branch has been deleted.
 
 ```bash
-git clone --depth 1 --single-branch --no-tags --branch feature/06-coach-assignments \
+git clone --depth 1 --single-branch --no-tags --branch feature/07-observations-alerts \
   https://github.com/yash-ranjan-124/HealthlinkApp.git
 cd HealthlinkApp/apps/web
 npm ci
@@ -46,6 +46,14 @@ python3 -m http.server 6006 --bind 127.0.0.1 --directory dist/stories
 Python 3 serves the static files. Open [Patient preview](http://127.0.0.1:6006/?path=/story/shell--empty) or [Coach preview](http://127.0.0.1:6006/?path=/story/shell--staff). Use the **Role** menu to change perspectives. Resize the window to move between the bottom bar, compact rail and desktop sidebar.
 
 In Storybook, compare **Loading**, **Error State** and **Denied**. These are fixed examples. To exercise a real retry, [run the API and web app together](#run-locally).
+
+## Readings and review
+
+[Plot a synthetic reading](http://127.0.0.1:6006/?path=/story/people--readings) or [review a task](http://127.0.0.1:6006/?path=/story/people--reviews) in local Storybook. The connected workflow is private by default. A patient can share a measurement with an assigned coach. See the [review walkthrough](docs/readings.md) for worker setup and limitations.
+
+| Patient trend | Coach review |
+| --- | --- |
+| ![Synthetic reading form and chart](docs/screens/readings.png) | ![Overdue task awaiting acknowledgement](docs/screens/reviews.png) |
 
 ## Coach matching and assignments
 
@@ -107,8 +115,10 @@ flowchart LR
     People --> Session
     Policy --> Care["Coaching requests and assignments"]
     Care --> Session
+    Policy --> Readings["Readings and review tasks"]
+    Readings --> Session
     Policy -->|Decision and event| DB
-    DB -->|Pending events| Worker["Receipt worker"]
+    DB -->|Pending events| Worker["Review and receipt worker"]
     Worker -->|Deduplicated receipt| DB
     Migration["Alembic"] -->|schema changes| DB
     API -.->|OpenAPI schema| Types["Generated TypeScript"]
@@ -159,7 +169,7 @@ curl -i http://127.0.0.1:8000/health/ready
 | Endpoint | Expected result | If it fails |
 | --- | --- | --- |
 | `/health/live` | `200 {"status":"ok"}` when FastAPI responds | Check the API terminal and port 8000. |
-| `/health/ready` | `200 {"status":"ok"}` at revision `0005` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
+| `/health/ready` | `200 {"status":"ok"}` at revision `0006` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
 
 **Try recovery.** Stop Uvicorn and reload the web app. Wait for **Service unavailable**, restart Uvicorn in the same terminal and select **Retry**. The empty workspace should return.
 
@@ -172,7 +182,8 @@ curl -i http://127.0.0.1:8000/health/ready
 | [Clinic access](docs/tenancy.md) | Scoped grants, two-admin approval, decision audit and local worker receipts | API preview |
 | [People](docs/people.md) | Profile editing, condition history, credentialed directory and invitation records | Synthetic preview |
 | [Care coordination](docs/coaching.md) | Matching, requests, coach roster and ending access | Synthetic preview |
-| Monitoring and scheduling | Readings, alert review, appointments, reminders and follow-up | Planned |
+| [Monitoring](docs/readings.md) | Readings, corrections, trend charts and review tasks | Synthetic review-all demo |
+| Scheduling | Appointments, reminders and follow-up | Planned |
 | Operations and research | Reporting, privacy workflows, study enrollment, visits and exports | Planned |
 | Clinical AI | Evidence review and human oversight | Requires separate validation |
 
