@@ -2,6 +2,15 @@
 name = "healthlink"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["fastapi", "uvicorn", "sqlalchemy", "psycopg[binary]", "alembic", "pytest", "httpx"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "psycopg[binary]",
+    "alembic",
+    "pytest",
+    "httpx",
+    "pyjwt[crypto]>=2.10.1",
+]
 [tool.pytest.ini_options]
 pythonpath = ["apps/api"]

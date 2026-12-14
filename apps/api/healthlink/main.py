@@ -8,8 +8,18 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .platform.db import session
+from .platform.browser import router
 
 app = FastAPI(title="Healthlink", version="1.0")
+app.include_router(router)
+
+
+@app.middleware("http")
+async def private_response(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 class Health(BaseModel):
@@ -24,7 +34,7 @@ def live() -> Health:
 @app.get("/health/ready", responses={503: {"description": "Database unavailable"}})
 def ready(db: Session = Depends(session)) -> Health:
     try:
-        if db.scalar(text("select version_num from alembic_version")) == "0001":
+        if db.scalar(text("select version_num from alembic_version")) == "0002":
             return Health()
     except SQLAlchemyError:
         pass
