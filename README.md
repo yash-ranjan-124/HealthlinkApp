@@ -47,6 +47,12 @@ Python 3 serves the static files. Open [Patient preview](http://127.0.0.1:6006/?
 
 In Storybook, compare **Loading**, **Error State** and **Denied**. These are fixed examples. To exercise a real retry, [run the API and web app together](#run-locally).
 
+## Patient and coach inbox
+
+Open **Account > Inbox** to message an assigned coach or reply as a coach. [Try the two-browser walkthrough](docs/inbox.md) to see how retries and access changes work.
+
+<img src="docs/screens/inbox.png" width="320" alt="Synthetic coaching conversation and message composer" />
+
 ## Appointments
 
 [Try the calendar](http://127.0.0.1:6006/?path=/story/people--visits) in local Storybook. Review a booking in your time zone, change its time or cancel. See the [scheduling guide](docs/visits.md) for connected setup, double-booking protection and reminder simulation.
@@ -179,7 +185,7 @@ curl -i http://127.0.0.1:8000/health/ready
 | Endpoint | Expected result | If it fails |
 | --- | --- | --- |
 | `/health/live` | `200 {"status":"ok"}` when FastAPI responds | Check the API terminal and port 8000. |
-| `/health/ready` | `200 {"status":"ok"}` at revision `0007` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
+| `/health/ready` | `200 {"status":"ok"}` at revision `0008` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
 
 **Try recovery.** Stop Uvicorn and reload the web app. Wait for **Service unavailable**, restart Uvicorn in the same terminal and select **Retry**. The empty workspace should return.
 

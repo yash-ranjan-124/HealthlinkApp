@@ -36,6 +36,14 @@ function synthetic(): PeopleClient {
   ];
   return {
     monitor: demoMonitor(),
+    inbox: {
+      list: async () => [
+        { request_id: "demo", display_name: "Sam Demo", skill: "Coaching" },
+      ],
+      read: async () => [],
+      send: async () => 1,
+      watch: () => () => {},
+    },
     schedule: demoSchedule(),
     care: {
       matches: async () => [
@@ -147,3 +155,4 @@ export const CoachQueue = { args: { path: "/coach/queue" } };
 export const Readings = { args: { path: "/health/readings" } };
 export const Reviews = { args: { path: "/coach/alerts" } };
 export const Visits = { args: { path: "/visits" } };
+export const Inbox = { args: { path: "/inbox" } };

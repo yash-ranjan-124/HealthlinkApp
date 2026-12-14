@@ -86,6 +86,7 @@ export function Start({ state, failed, retry, signOut }: Props) {
                   Signed in as {state}. Your clinic permissions are checked when
                   you open a page.
                 </Typography>
+                <Button href="/inbox">Inbox</Button>
                 {state === "patient" ? (
                   <>
                     <Button href="/health/history">Health history</Button>

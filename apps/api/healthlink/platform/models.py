@@ -270,3 +270,17 @@ class DeliveryReceipt(Base):
     __tablename__ = "delivery_receipt"
     delivery_key: Mapped[UUID] = mapped_column(primary_key=True)
     delivered_at: Mapped[datetime]
+
+
+class Message(Base):
+    __tablename__ = "message"
+    __table_args__ = (
+        ForeignKeyConstraint(["clinic_id", "thread"], ["care_request.clinic_id", "care_request.request_id"]),
+    )
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    thread: Mapped[UUID] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True)
+    sender: Mapped[UUID]
+    nonce: Mapped[UUID]
+    body: Mapped[str]
+    sent_at: Mapped[datetime]

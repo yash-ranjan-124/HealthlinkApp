@@ -28,6 +28,7 @@ with engine().begin() as db:
     db.execute(text("GRANT INSERT (event_id, rule, due_at) ON healthlink.review_task TO hl_worker"))
     db.execute(text("GRANT SELECT ON healthlink.visit_slot TO hl_api"))
     db.execute(text("GRANT SELECT, INSERT, UPDATE ON healthlink.visit TO hl_api"))
+    db.execute(text("GRANT SELECT, INSERT ON healthlink.message TO hl_api"))
     db.execute(text("GRANT SELECT, INSERT ON healthlink.visit_command TO hl_api"))
     db.execute(text("GRANT SELECT, INSERT, DELETE ON healthlink.reservation, healthlink.reminder TO hl_api"))
     db.execute(text("GRANT SELECT, UPDATE (attempts, due, state) ON healthlink.reminder TO hl_worker"))

@@ -568,3 +568,25 @@ def test_reminder_permission_opt_out_and_local_delivery(visit_slots):
                          {"k":ids[1]}) == "skipped"
         assert db.scalar(text("SELECT count(*) FROM healthlink.delivery_receipt WHERE delivery_key IN (:a,:b)"),
                          dict(a=ids[0],b=ids[1])) == 1
+
+
+def test_inbox_replay_cursor_and_revocation(coaching):
+    patient, base, coach, body = coaching
+    staff = TestClient(app, base_url=origin, headers=headers(coach))
+    key = patient.post(base + "/care-requests", json=body).json()
+    path = base + "/threads/" + key + "/messages"
+    assert patient.get(path).status_code == 403
+    staff.post(base + "/care-requests/" + key + "/accept").raise_for_status()
+    assert staff.get(base + "/inbox").json()[0]["request_id"] == key
+    token = command()
+    for _ in range(2):
+        assert patient.post(path, headers=token, json={"body": "Demo"}).json() == 1
+    assert patient.post(path, headers=token, json={"body": "Changed"}).status_code == 409
+    assert patient.post(path, headers=command(), json={"body": " "}).status_code == 422
+    assert staff.get(path).json()[0]["mine"] is False
+    assert staff.post(path, headers=command(), json={"body": "Reply"}).json() == 2
+    assert [m["body"] for m in patient.get(path + "?after=1").json()] == ["Reply"]
+    assert patient.get(base + "/inbox/events").text == "retry: 15000\ndata: refresh\n\n"
+    patient.post(base + "/assignments/" + key + "/end").raise_for_status()
+    assert staff.get(path).status_code == 403
+    assert patient.post(path, headers=token, json={"body": "Demo"}).status_code == 403
