@@ -73,6 +73,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clinics/{clinic_id}/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alerts */
+        get: operations["alerts_api_v1_clinics__clinic_id__alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/alerts/{event}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge */
+        post: operations["acknowledge_api_v1_clinics__clinic_id__alerts__event__acknowledge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/alerts/{event}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve */
+        post: operations["resolve_api_v1_clinics__clinic_id__alerts__event__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinics/{clinic_id}/assignments": {
         parameters: {
             query?: never;
@@ -245,6 +296,40 @@ export interface paths {
         patch: operations["edit_profile_api_v1_clinics__clinic_id__me_profile_patch"];
         trace?: never;
     };
+    "/api/v1/clinics/{clinic_id}/patients/me/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record */
+        post: operations["record_api_v1_clinics__clinic_id__patients_me_observations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/patients/me/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Timeline */
+        get: operations["timeline_api_v1_clinics__clinic_id__patients_me_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinics/{clinic_id}/staff": {
         parameters: {
             query?: never;
@@ -372,6 +457,49 @@ export interface components {
         Access: {
             /** Roles */
             roles: ("patient" | "coach" | "provider" | "admin" | "research")[];
+        };
+        /** Alert */
+        Alert: {
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /**
+             * Assignment
+             * Format: uuid
+             */
+            assignment: string;
+            /** Display Name */
+            display_name: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Metric */
+            metric: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Outcome */
+            outcome: string | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Rule */
+            rule: string;
+            /** Source */
+            source: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
         };
         /** Change */
         Change: {
@@ -509,6 +637,35 @@ export interface components {
             /** Skill */
             skill: string;
         };
+        /** Measurement */
+        Measurement: {
+            /** Assignment */
+            assignment?: string | null;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "weight" | "pulse";
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Replaces */
+            replaces?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "device";
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "kg" | "bpm";
+            /** Value */
+            value: number;
+        };
         /** Profile */
         Profile: {
             /**
@@ -568,6 +725,53 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "accepted";
+        };
+        /** Reading */
+        Reading: {
+            /** Assignment */
+            assignment?: string | null;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "weight" | "pulse";
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Replaces */
+            replaces?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "device";
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "kg" | "bpm";
+            /** Value */
+            value: number;
+        };
+        /** Resolution */
+        Resolution: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "Reviewed" | "Follow-up requested";
         };
         /** Search */
         Search: {
@@ -772,6 +976,101 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alerts_api_v1_clinics__clinic_id__alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alert"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acknowledge_api_v1_clinics__clinic_id__alerts__event__acknowledge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event: string;
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_api_v1_clinics__clinic_id__alerts__event__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event: string;
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Resolution"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -1175,6 +1474,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_api_v1_clinics__clinic_id__patients_me_observations_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Measurement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timeline_api_v1_clinics__clinic_id__patients_me_timeline_get: {
+        parameters: {
+            query?: {
+                days?: "7" | "30";
+            };
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reading"][];
                 };
             };
             /** @description Validation Error */

@@ -337,3 +337,84 @@ def test_coach_rls_only_selected_entry_until_patient_ends(coaching):
     assert visible() == ["Activity"]
     assert patient.post(base + "/assignments/" + key + "/end").status_code == 204
     assert visible() == []
+
+
+def test_private_readings_and_validation(patient_workspace):
+    from datetime import UTC, datetime, timedelta
+
+    patient, base, admin, coach, _ = patient_workspace
+    path = base + "/patients/me/observations"
+    now = datetime.now(UTC)
+    fields = dict(metric="weight", unit="kg", value=70, observed_at=now.isoformat(), source="manual")
+    key = {"idempotency-key": str(uuid4())}
+    for changes in (dict(unit="bpm"), dict(value=-1), dict(patient=str(admin)),
+                    dict(observed_at=(now - timedelta(days=31)).isoformat()),
+                    dict(observed_at=(now + timedelta(days=1)).isoformat())):
+        assert patient.post(path, json={**fields, **changes}, headers=key).status_code == 422
+    assert patient.post(path, json={**fields, "assignment":str(uuid4())}, headers=key).status_code == 403
+    fields["observed_at"] = (now - timedelta(days=10)).isoformat()
+    assert patient.post(path, json=fields, headers=key).status_code == 201
+    timeline = base + "/patients/me/timeline"
+    assert patient.get(timeline).json() == []
+    assert len(patient.get(timeline + "?days=30").json()) == 1
+    assert patient.get(timeline, headers=headers(admin)).status_code == 403
+    assert patient.get(base + "/alerts", headers=headers(coach)).json() == []
+
+
+def test_review_replay_correction_and_revocation(coaching):
+    from datetime import UTC, datetime
+
+    patient, base, coach, body = coaching
+    staff = TestClient(app, base_url=origin, headers=headers(coach))
+    assignment = patient.post(base + "/care-requests", json=body).json()
+    staff.post(base + "/care-requests/" + assignment + "/accept").raise_for_status()
+    path = base + "/patients/me/observations"
+    fields = dict(metric="pulse", unit="bpm", value=80, source="device",
+                  observed_at=datetime.now(UTC).isoformat(), assignment=assignment)
+    key = str(uuid4())
+
+    def post(payload, reading=key):
+        return patient.post(path, json=payload, headers={"idempotency-key":reading})
+
+    def drain():
+        with engine().begin() as db:
+            db.execute(text("SET LOCAL ROLE hl_worker"))
+            while deliver(db):
+                pass
+
+    assert post(fields).json() == key
+    assert post(fields).json() == key
+    assert post({**fields, "value":81}).status_code == 409
+    assert post(fields, str(uuid4())).status_code == 409
+    drain()
+    alerts = base + "/alerts"
+    rows = staff.get(alerts).json()
+    assert len(rows) == 1
+    event = rows[0]["event_id"]
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.outbox SET delivered_at=NULL WHERE event_id=:id"), {"id": event})
+        db.execute(text("UPDATE healthlink.review_task SET due_at=now()-interval '1 minute' WHERE event_id=:id"),
+                   {"id": event})
+    drain()
+    assert staff.get(alerts).json()[0]["overdue"]
+    task = alerts + "/" + event
+    assert patient.post(task + "/acknowledge").status_code == 403
+    assert staff.post(task + "/resolve", json={"outcome":"Reviewed"}).status_code == 409
+    assert staff.post(task + "/acknowledge").status_code == 204
+    assert staff.post(task + "/acknowledge").status_code == 409
+    acknowledged = staff.get(alerts).json()[0]
+    assert not acknowledged["overdue"] and acknowledged["resolved_at"] is None
+    assert staff.post(task + "/resolve", json={"outcome":"Reviewed"}).status_code == 204
+    corrected = {**fields, "value":79, "replaces":key}
+    assert post(corrected, str(uuid4())).status_code == 201
+    assert post(corrected, str(uuid4())).status_code == 409
+    drain()
+    latest = staff.get(alerts).json()
+    assert len(latest) == 1 and latest[0]["value"] == 79 and latest[0]["acknowledged_at"] is None
+    assert len(patient.get(base + "/patients/me/timeline").json()) == 1
+    with engine().connect() as db:
+        assert db.scalar(text("SELECT outcome FROM healthlink.review_task WHERE event_id=:id"),
+                         {"id": event}) == "Reviewed"
+    patient.post(base + "/assignments/" + assignment + "/end").raise_for_status()
+    assert staff.get(alerts).json() == []
+    assert staff.post(alerts + "/" + latest[0]["event_id"] + "/acknowledge").status_code == 403

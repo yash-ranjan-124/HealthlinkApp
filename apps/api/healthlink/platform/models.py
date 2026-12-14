@@ -169,3 +169,36 @@ class CareRequest(Base):
     created_at: Mapped[datetime]
     accepted_at: Mapped[datetime | None]
     ended_at: Mapped[datetime | None]
+
+
+class Observation(Base):
+    __tablename__ = "observation"
+    __table_args__ = (
+        member_key("patient"),
+        ForeignKeyConstraint(["clinic_id", "assignment"], ["care_request.clinic_id", "care_request.request_id"]),
+        ForeignKeyConstraint(["clinic_id", "patient", "replaces"],
+                             ["observation.clinic_id", "observation.patient", "observation.reading_id"]),
+    )
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    patient: Mapped[UUID] = mapped_column(primary_key=True)
+    reading_id: Mapped[UUID] = mapped_column(primary_key=True)
+    event_id: Mapped[UUID] = mapped_column(unique=True)
+    assignment: Mapped[UUID | None]
+    replaces: Mapped[UUID | None]
+    metric: Mapped[str]
+    value: Mapped[float]
+    unit: Mapped[str]
+    source: Mapped[str]
+    observed_at: Mapped[datetime]
+    recorded_at: Mapped[datetime]
+
+
+class ReviewTask(Base):
+    __tablename__ = "review_task"
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("observation.event_id"), primary_key=True)
+    rule: Mapped[str]
+    due_at: Mapped[datetime]
+    acknowledged_at: Mapped[datetime | None]
+    owner: Mapped[UUID | None]
+    resolved_at: Mapped[datetime | None]
+    outcome: Mapped[str | None]
