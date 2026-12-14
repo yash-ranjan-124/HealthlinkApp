@@ -1,3 +1,4 @@
+import { Trials, StudyVisits, StudyReports } from "../research/Studies";
 import { Learn, Surveys } from "../operations/Patient";
 import {
   Privacy,
@@ -291,6 +292,9 @@ function Invitations({ api }: Props) {
   );
 }
 export const pages = {
+  "/trials": { title: "Trials", View: Trials },
+  "/research/visits": { title: "Study visits", View: StudyVisits },
+  "/research/reports": { title: "Study reports", View: StudyReports },
   "/learn": { title: "Learn", View: Learn },
   "/surveys": { title: "Surveys and feedback", View: Surveys },
   "/admin/overview": { title: "Clinic overview", View: Overview },
