@@ -418,3 +418,153 @@ def test_review_replay_correction_and_revocation(coaching):
     patient.post(base + "/assignments/" + assignment + "/end").raise_for_status()
     assert staff.get(alerts).json() == []
     assert staff.post(alerts + "/" + latest[0]["event_id"] + "/acknowledge").status_code == 403
+
+
+@pytest.fixture
+def visit_slots(patient_workspace):
+    patient, base, admin, staff, west = patient_workspace
+    clinic_id = base.split("/")[-1]
+    with engine().begin() as db:
+        db.execute(text("""
+            INSERT INTO healthlink.role_grant(clinic_id,actor,kind,seeded)
+            VALUES (:c,:s,'provider',true)
+        """), dict(c=clinic_id, s=staff))
+        db.execute(text("UPDATE healthlink.staff_credential SET valid_until=now()+interval '7 days' WHERE actor=:a"), {"a":staff})
+        slots = []
+        for offset in (0, 15, 30, 90, 120):
+            key = uuid4()
+            slots.append(str(key))
+            db.execute(text("""
+                INSERT INTO healthlink.visit_slot VALUES (:c,:k,:s,
+                    now()+interval '2 days'+make_interval(mins=>:n),
+                    now()+interval '2 days'+make_interval(mins=>:n+30))
+            """), dict(c=clinic_id, s=staff, k=key, n=offset))
+    return patient, base, slots
+
+
+def booking(slot):
+    return dict(slot_id=slot, purpose="Follow-up", notify=True)
+
+
+def command():
+    return {"Idempotency-Key": str(uuid4())}
+
+
+def test_reschedule_rollback_and_adjacent_slots(visit_slots):
+    patient, base, slots = visit_slots
+    path = base + "/appointments"
+    assert len(patient.get(base + "/availability").json()) == 5
+    token = command()
+    original = patient.post(path, json=booking(slots[0]), headers=token)
+    assert original.status_code == 201
+    assert patient.post(path, json=booking(slots[0]), headers=token).json() == original.json()
+    assert patient.post(path, json=booking(slots[1]), headers=token).status_code == 409
+    item = path + "/" + original.json()["visit_id"]
+    assert patient.post(path, json=booking(slots[2]), headers=command()).status_code == 201
+    assert patient.post(item + "/reschedule", headers=command(),
+                        json=dict(slot_id=slots[1], version=1)).status_code == 409
+    assert patient.get(path).json()[0]["slot_id"] == slots[0]
+    assert len(patient.get(base + "/availability").json()) == 2
+    move = command()
+    for _ in range(2):
+        result = patient.post(item + "/reschedule", headers=move, json=dict(slot_id=slots[3], version=1))
+        assert result.json()["version"] == 2
+    assert patient.post(item + "/cancel", headers=command(), json=dict(version=1)).status_code == 412
+    with engine().connect() as db:
+        assert db.scalars(text("SELECT version FROM healthlink.reminder WHERE visit_id=:v"),
+                          {"v":original.json()["visit_id"]}).all() == [2]
+    assert patient.post(item + "/cancel", headers=command(), json=dict(version=2)).status_code == 200
+    assert len(patient.get(path).json()) == 1
+    with engine().connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM healthlink.reminder WHERE visit_id=:v"),
+                         {"v":original.json()["visit_id"]}) == 0
+
+
+def test_hundred_competing_bookings(visit_slots):
+    import asyncio
+    import httpx
+    _, base, slots = visit_slots
+    clinic = base.split("/")[-1]
+    actors = [uuid4() for _ in range(100)]
+    values = [dict(a=a, c=clinic, s=str(a), i=issuer, d=digest(str(a))) for a in actors]
+    with engine().begin() as db:
+        db.execute(text("INSERT INTO healthlink.principal VALUES (:a,:i,:s)"), values)
+        db.execute(text("INSERT INTO healthlink.membership VALUES (:c,:a)"), values)
+        db.execute(text("""INSERT INTO healthlink.role_grant(clinic_id,actor,kind,seeded)
+            VALUES (:c,:a,'patient',true)"""), values)
+        db.execute(text("""INSERT INTO healthlink.browser_session(digest,issuer,subject,staff,expires_at)
+            VALUES (:d,:i,:s,false,now()+interval '5 minutes')"""), values)
+
+    async def race():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=origin) as client:
+            return await asyncio.gather(*(client.post(base + "/appointments",
+                headers={**headers(actor), **command()}, json=booking(slots[0])) for actor in actors))
+
+    codes = [r.status_code for r in asyncio.run(race())]
+    assert codes.count(201) == 1
+    assert codes.count(409) == 99
+    with engine().connect() as db:
+        for name, count in (("visit", 1), ("reservation", 2), ("reminder", 1)):
+            assert db.scalar(text(f"SELECT count(*) FROM healthlink.{name} WHERE clinic_id=:id"),
+                             {"id": clinic}) == count
+
+
+def test_reminder_restart_and_retry(visit_slots):
+    from worker.reminders import dispatch
+    patient, base, slots = visit_slots
+    keys = [patient.post(base + "/appointments", headers=command(), json=booking(slots[i])).json()["visit_id"]
+            for i in (0, 2)]
+
+    class Channel:
+        sent = set()
+        calls = 0
+
+        def delivered(self, key):
+            return key in self.sent
+
+        def send(self, key):
+            self.calls += 1
+            if self.calls == 1:
+                self.sent.add(key)
+            raise TimeoutError
+
+    channel = Channel()
+    for _ in range(3):
+        with engine().begin() as db:
+            db.execute(text("UPDATE healthlink.reminder SET due=now() WHERE clinic_id=:c"),
+                       {"c":base.split("/")[-1]})
+            db.execute(text("SET LOCAL ROLE hl_worker"))
+            dispatch(db, channel)
+    assert len(channel.sent) == 1
+    assert channel.calls == 4
+    with engine().connect() as db:
+        assert sorted(db.scalars(text("SELECT state FROM healthlink.reminder WHERE visit_id IN (:a,:b)"),
+                                 dict(a=keys[0], b=keys[1]))) == ["review","sent"]
+
+
+def test_reminder_permission_opt_out_and_local_delivery(visit_slots):
+    from worker.reminders import LocalChannel, dispatch
+    patient, base, slots = visit_slots
+    clinic_id = base.split("/")[-1]
+    path = base + "/appointments"
+    for offset in (0, 2, 3):
+        payload = dict(booking(slots[offset]), notify=offset != 0)
+        assert patient.post(path, headers=command(), json=payload).status_code == 201
+    with engine().begin() as db:
+        ids = db.scalars(text("SELECT delivery_key FROM healthlink.reminder WHERE clinic_id=:c"),
+                         {"c": clinic_id}).all()
+        assert len(ids) == 2
+        db.execute(text("UPDATE healthlink.reminder SET due=now() WHERE delivery_key=:k"), {"k":ids[0]})
+        db.execute(text("SET LOCAL ROLE hl_worker"))
+        dispatch(db, LocalChannel(db))
+        assert dispatch(db, LocalChannel(db)) == 0
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.membership SET active=false WHERE clinic_id=:c"),
+                   {"c":clinic_id})
+        db.execute(text("UPDATE healthlink.reminder SET due=now() WHERE delivery_key=:k"), {"k":ids[1]})
+        db.execute(text("SET LOCAL ROLE hl_worker"))
+        dispatch(db, LocalChannel(db))
+        assert db.scalar(text("SELECT state FROM healthlink.reminder WHERE delivery_key=:k"),
+                         {"k":ids[1]}) == "skipped"
+        assert db.scalar(text("SELECT count(*) FROM healthlink.delivery_receipt WHERE delivery_key IN (:a,:b)"),
+                         dict(a=ids[0],b=ids[1])) == 1

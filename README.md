@@ -35,7 +35,7 @@ Open <strong>More &rarr; Care team</strong> as a patient. Switch the role to <st
 **No database or account required.** Use Bash or WSL, Git, Python 3, Node.js 22.16+ and npm. The command below selects the preview branch while the rebuild is under review. After it merges, use `main` if the preview branch has been deleted.
 
 ```bash
-git clone --depth 1 --single-branch --no-tags --branch feature/07-observations-alerts \
+git clone --depth 1 --single-branch --no-tags --branch feature/08-appointments-reminders \
   https://github.com/yash-ranjan-124/HealthlinkApp.git
 cd HealthlinkApp/apps/web
 npm ci
@@ -46,6 +46,14 @@ python3 -m http.server 6006 --bind 127.0.0.1 --directory dist/stories
 Python 3 serves the static files. Open [Patient preview](http://127.0.0.1:6006/?path=/story/shell--empty) or [Coach preview](http://127.0.0.1:6006/?path=/story/shell--staff). Use the **Role** menu to change perspectives. Resize the window to move between the bottom bar, compact rail and desktop sidebar.
 
 In Storybook, compare **Loading**, **Error State** and **Denied**. These are fixed examples. To exercise a real retry, [run the API and web app together](#run-locally).
+
+## Appointments
+
+[Try the calendar](http://127.0.0.1:6006/?path=/story/people--visits) in local Storybook. Review a booking in your time zone, change its time or cancel. See the [scheduling guide](docs/visits.md) for connected setup, double-booking protection and reminder simulation.
+
+| Review a visit | Recover from a booking conflict |
+| --- | --- |
+| ![Visit purpose, time zone and confirmation](docs/screens/visits.png) | ![Original visit remains confirmed while choosing another time](docs/screens/visit-conflict.png) |
 
 ## Readings and review
 
@@ -117,8 +125,10 @@ flowchart LR
     Care --> Session
     Policy --> Readings["Readings and review tasks"]
     Readings --> Session
+    Policy --> Visits["Calendar and reservations"]
+    Visits --> Session
     Policy -->|Decision and event| DB
-    DB -->|Pending events| Worker["Review and receipt worker"]
+    DB -->|Pending events| Worker["Review and reminder worker"]
     Worker -->|Deduplicated receipt| DB
     Migration["Alembic"] -->|schema changes| DB
     API -.->|OpenAPI schema| Types["Generated TypeScript"]
@@ -169,7 +179,7 @@ curl -i http://127.0.0.1:8000/health/ready
 | Endpoint | Expected result | If it fails |
 | --- | --- | --- |
 | `/health/live` | `200 {"status":"ok"}` when FastAPI responds | Check the API terminal and port 8000. |
-| `/health/ready` | `200 {"status":"ok"}` at revision `0006` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
+| `/health/ready` | `200 {"status":"ok"}` at revision `0007` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
 
 **Try recovery.** Stop Uvicorn and reload the web app. Wait for **Service unavailable**, restart Uvicorn in the same terminal and select **Retry**. The empty workspace should return.
 
@@ -183,7 +193,7 @@ curl -i http://127.0.0.1:8000/health/ready
 | [People](docs/people.md) | Profile editing, condition history, credentialed directory and invitation records | Synthetic preview |
 | [Care coordination](docs/coaching.md) | Matching, requests, coach roster and ending access | Synthetic preview |
 | [Monitoring](docs/readings.md) | Readings, corrections, trend charts and review tasks | Synthetic review-all demo |
-| Scheduling | Appointments, reminders and follow-up | Planned |
+| [Scheduling](docs/visits.md) | Booking, rescheduling, cancellation and local reminders | Synthetic preview |
 | Operations and research | Reporting, privacy workflows, study enrollment, visits and exports | Planned |
 | Clinical AI | Evidence review and human oversight | Requires separate validation |
 

@@ -202,3 +202,71 @@ class ReviewTask(Base):
     owner: Mapped[UUID | None]
     resolved_at: Mapped[datetime | None]
     outcome: Mapped[str | None]
+
+
+class VisitSlot(Base):
+    __tablename__ = "visit_slot"
+    __table_args__ = (member_key("staff"),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    slot_id: Mapped[UUID] = mapped_column(primary_key=True)
+    staff: Mapped[UUID]
+    starts: Mapped[datetime]
+    ends: Mapped[datetime]
+
+
+def visit_key():
+    return ForeignKeyConstraint(["clinic_id", "visit_id"], ["visit.clinic_id", "visit.visit_id"])
+
+
+class Visit(Base):
+    __tablename__ = "visit"
+    __table_args__ = (member_key("patient"), ForeignKeyConstraint(
+        ["clinic_id", "slot_id"], ["visit_slot.clinic_id", "visit_slot.slot_id"]))
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    visit_id: Mapped[UUID] = mapped_column(primary_key=True)
+    patient: Mapped[UUID]
+    slot_id: Mapped[UUID]
+    version: Mapped[int]
+    purpose: Mapped[str]
+    notify: Mapped[bool]
+    cancelled: Mapped[bool]
+
+
+class Reservation(Base):
+    __tablename__ = "reservation"
+    __table_args__ = (visit_key(), member_key("resource"))
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    visit_id: Mapped[UUID] = mapped_column(primary_key=True)
+    resource: Mapped[UUID] = mapped_column(primary_key=True)
+    starts: Mapped[datetime]
+    ends: Mapped[datetime]
+
+
+class VisitCommand(Base):
+    __tablename__ = "visit_command"
+    __table_args__ = (visit_key(),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    patient: Mapped[UUID] = mapped_column(primary_key=True)
+    operation: Mapped[str] = mapped_column(primary_key=True)
+    token: Mapped[UUID] = mapped_column(primary_key=True)
+    fingerprint: Mapped[str]
+    visit_id: Mapped[UUID]
+    version: Mapped[int]
+
+
+class Reminder(Base):
+    __tablename__ = "reminder"
+    __table_args__ = (visit_key(),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    visit_id: Mapped[UUID] = mapped_column(primary_key=True)
+    version: Mapped[int]
+    delivery_key: Mapped[UUID]
+    due: Mapped[datetime]
+    attempts: Mapped[int]
+    state: Mapped[str]
+
+
+class DeliveryReceipt(Base):
+    __tablename__ = "delivery_receipt"
+    delivery_key: Mapped[UUID] = mapped_column(primary_key=True)
+    delivered_at: Mapped[datetime]

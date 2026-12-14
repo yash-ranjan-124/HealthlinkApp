@@ -30,6 +30,8 @@ def deliver(connection, sink=write_receipt):
 
 
 if __name__ == "__main__":
+    from reminders import LocalChannel, dispatch
     with create_engine(os.environ["WORKER_DATABASE_URL"]).begin() as connection:
         connection.execute(select(func.set_config("role", "hl_worker", True)))
         print("Processed events", deliver(connection))
+        print("Processed reminders", dispatch(connection, LocalChannel(connection)))

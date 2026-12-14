@@ -90,6 +90,7 @@ export function Start({ state, failed, retry, signOut }: Props) {
                   <>
                     <Button href="/health/history">Health history</Button>
                     <Button href="/health/readings">My readings</Button>
+                    <Button href="/visits">Visits</Button>
                     <Button href="/care-team">Care team</Button>
                   </>
                 ) : (

@@ -1,3 +1,4 @@
+import { schedule, type Schedule } from "../visits/client";
 import { monitoring } from "../readings/client";
 import { careClient, type CareClient } from "../care/client";
 import axios from "axios";
@@ -17,6 +18,7 @@ export class ClinicError extends Error {
   }
 }
 export interface PeopleClient {
+  schedule: Schedule;
   monitor: ReturnType<typeof monitoring>;
   care: CareClient;
   profile(): Promise<Profile>;
@@ -65,6 +67,7 @@ export function peopleClient(sessions: SessionClient): PeopleClient {
   return {
     care: careClient(request),
     monitor: monitoring(request),
+    schedule: schedule(request),
     profile: () => request("/me/profile"),
     save: (input, version) =>
       request("/me/profile", "PATCH", input, {
