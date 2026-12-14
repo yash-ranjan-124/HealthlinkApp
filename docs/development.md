@@ -37,7 +37,7 @@ Automated results do not replace manual design and screen-reader review. Keep sc
 
 ## Roll back the baseline
 
-Platform owns the schema and health endpoints. Stop the services first. Only run this against a disposable database at revision `0003`. This removes all clinic records, audit history, pending events and preview sessions.
+Platform owns the schema and health endpoints. Stop the services first. Only run this against a disposable database at revision `0004`. This removes profile data, conditions, staff listings, invitations, clinic records, audit history, pending events and preview sessions.
 
 ```bash
 uv run alembic current
