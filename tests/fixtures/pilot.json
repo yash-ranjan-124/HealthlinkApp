@@ -1,0 +1,10 @@
+{
+  "clinics": ["demo-east", "demo-west"],
+  "members": [
+    {"id":"demo-p1","clinic":"demo-east","role":"patient"},
+    {"id":"demo-p2","clinic":"demo-west","role":"patient"},
+    {"id":"demo-c1","clinic":"demo-east","role":"coach"},
+    {"id":"demo-d1","clinic":"demo-east","role":"provider"},
+    {"id":"demo-a1","clinic":"demo-east","role":"admin"}
+  ]
+}
