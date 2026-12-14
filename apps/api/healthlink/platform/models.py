@@ -469,3 +469,29 @@ class StudyEvent(ClinicRow, Base):
     created: Mapped[datetime]
     recipient: Mapped[UUID | None]
     expires: Mapped[datetime | None]
+
+
+class ReviewShare(ClinicRow, Base):
+    provider: Mapped[UUID]
+    __tablename__ = "review_share"
+    plan_id: Mapped[UUID] = mapped_column(primary_key=True)
+    patient: Mapped[UUID]
+    message: Mapped[str]
+    expires: Mapped[datetime]
+    revision: Mapped[int]
+
+
+class AssistedDraft(ClinicRow, Base):
+    __tablename__ = "assisted_draft"
+    draft_id: Mapped[UUID] = mapped_column(primary_key=True)
+    plan_id: Mapped[UUID]
+    provider: Mapped[UUID]
+    days: Mapped[int]
+    revision: Mapped[int]
+    model: Mapped[str]
+    fingerprint: Mapped[str]
+    snapshot: Mapped[str]
+    created: Mapped[datetime]
+    decision: Mapped[str | None]
+    edit: Mapped[str | None]
+    reviewed: Mapped[datetime | None]

@@ -12,6 +12,7 @@ from .platform.access import router as access_router
 from .modules.people.router import router as people_router
 from .modules.care.router import router as care_router
 from .modules.readings.router import router as readings_router
+from .modules.assist.router import router as assist_router
 from .modules.research.router import router as research_router
 from .modules.operations.router import router as operations_router
 from .modules.plans.router import router as plans_router
@@ -24,6 +25,7 @@ app.include_router(access_router)
 app.include_router(people_router)
 app.include_router(care_router)
 app.include_router(readings_router)
+app.include_router(assist_router)
 app.include_router(research_router)
 app.include_router(operations_router)
 app.include_router(plans_router)
@@ -51,7 +53,7 @@ def live() -> Health:
 @app.get("/health/ready", responses={503: {"description": "Database unavailable"}})
 def ready(db: Session = Depends(session)) -> Health:
     try:
-        if current_revision(db) == "0011":
+        if current_revision(db) == "0012":
             return Health()
     except SQLAlchemyError:
         pass

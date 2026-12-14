@@ -19,7 +19,11 @@ function App() {
   return <Shell status={status} retry={() => store.dispatch(check())} />;
 }
 const start = location.pathname === "/start";
-const page = location.pathname as keyof typeof pages;
+const page = (
+  /^\/provider\/review\/[a-f0-9-]{36}\/draft$/i.test(location.pathname)
+    ? "/provider/review/:id/draft"
+    : location.pathname
+) as keyof typeof pages;
 const protectedPage = Object.hasOwn(pages, page);
 if (!start && !protectedPage) store.dispatch(check());
 createRoot(document.getElementById("root")!).render(
