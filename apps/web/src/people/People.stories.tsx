@@ -35,6 +35,28 @@ function synthetic(): PeopleClient {
     },
   ];
   return {
+    ops: {
+      feed: async () => ({ personalized: false, items: [] }),
+      personalize: async () => {},
+      survey: async () => ({ version: 0, survey_open: true }),
+      submit: async () => "demo",
+      cases: async () => [],
+      decide: async () => {},
+      feedback: async () => [],
+      metrics: async () => ({
+        oldest: null,
+        as_of: new Date().toISOString(),
+        cohort: null,
+        settings: { version: 0, survey_open: true },
+        recent: [],
+        reports: [],
+      }),
+      settings: async () => {},
+      report: async () => "demo",
+      download: () => "#",
+      encounters: async () => [],
+      save: async () => {},
+    },
     plans: {
       today: async () => ({ latest: null, visit: null, unread: 0, tasks: [] }),
       schedule: async () => ({ items: [], muted: false }),
@@ -167,3 +189,4 @@ export const Reviews = { args: { path: "/coach/alerts" } };
 export const Visits = { args: { path: "/visits" } };
 export const Inbox = { args: { path: "/inbox" } };
 export const Today = { args: { path: "/today" } };
+export const Surveys = { args: { path: "/surveys" } };

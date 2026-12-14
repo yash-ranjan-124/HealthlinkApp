@@ -618,6 +618,11 @@ def test_care_workflows(coaching, clinic):
     assert doctor.post(approval, json={**reason, "version": 2}).status_code == 409
     doctor.post(approval, json=reason).raise_for_status()
     assert doctor.post(approval, json=reason).status_code == 409
+    draft = dict(plan_id=key, plan_version=2, version=0, note="Demo", outcome="Recorded", referral="", feedback="", draft="Draft")
+    assert staff.post(base + "/encounters", json=draft).status_code == 403
+    doctor.post(base + "/encounters", json=draft).raise_for_status()
+    assert doctor.post(base + "/encounters", json=draft).status_code == 409
+    assert doctor.get(base + "/encounters").json()[0]["draft"] == "Draft"
     assert patient.get(base + "/me/plan").json()["items"][0]["status"] == "unreported"
     patient.patch(base + "/me/preferences", json={"muted": True}).raise_for_status()
     assert patient.get(base + "/me/plan").json()["muted"]
@@ -639,3 +644,52 @@ def test_care_workflows(coaching, clinic):
     patient.post(base + "/assignments/" + thread + "/end").raise_for_status()
     assert staff.get(base + "/coach/plans").json() == []
     assert staff.post(base + "/tasks", headers=command(), json=task).status_code == 403
+
+
+def test_operations(patient_workspace, clinic):
+    patient, base, admin, _, _ = patient_workspace
+    east, _, _, _, person = clinic
+    staff = TestClient(app, base_url=origin, headers=headers(admin))
+    with engine().begin() as db:
+        for tag, age in [(None, 1), ("Activity", 1), (None, -1)]:
+            db.execute(text("""INSERT INTO healthlink.resource VALUES
+                (:c,:k,'Demo','Read','Clinic','English',:t,now(),now()+make_interval(days=>:n))"""),
+                dict(c=east, k=uuid4(), t=tag, n=age))
+    assert len(patient.get(base + "/feed").json()["items"]) == 1
+    patient.patch(base + "/feed", json={"personalized": True}).raise_for_status()
+    assert patient.get(base + "/feed").json()["personalized"]
+    for path, answer in [("/surveys/v1/responses", "Easy"), ("/feedback", "Demo feedback"),
+                         ("/privacy/requests", "Demo case")]:
+        token = command()
+        first = patient.post(base + path, headers=token, json={"answer": answer})
+        first.raise_for_status()
+        assert patient.post(base + path, headers=token, json={"answer": answer}).json() == first.json()
+    privacy = base + "/privacy/requests"
+    assert staff.get(privacy).status_code == 403
+    assert staff.get(base + "/feedback").status_code == 403
+    with engine().begin() as db:
+        db.execute(text("INSERT INTO healthlink.reviewer VALUES (:c,:a,true,false)"), dict(c=east,a=admin))
+    assert staff.get(base + "/feedback").status_code == 403
+    case = staff.get(privacy).json()[0]
+    url = privacy + "/" + case["receipt"]
+    body = dict(state="assigned", version=0, evidence="Reviewed")
+    staff.post(url, json=body).raise_for_status()
+    assert staff.post(url, json=body).status_code == 409
+    staff.post(url, json=dict(state="resolved", version=1, evidence="Checked")).raise_for_status()
+    assert len(staff.get(privacy).json()[0]["history"]) == 2
+    assert patient.get(base + "/admin/metrics").status_code == 403
+    settings = base + "/admin/settings"
+    staff.patch(settings, json=dict(version=0, survey_open=False)).raise_for_status()
+    assert staff.patch(settings, json=dict(version=0, survey_open=True)).status_code == 409
+    assert not patient.get(base + "/surveys/v1").json()["survey_open"]
+    token = command()
+    for _ in range(2):
+        key = staff.post(base + "/reports?days=7", headers=token).json()
+    metrics = staff.get(base + "/admin/metrics").json()
+    assert metrics["cohort"] is None and len(metrics["reports"]) == 1
+    url = base + "/reports/" + key
+    assert "suppressed" in staff.get(url).text
+    assert patient.get(url).status_code == 403
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.report_snapshot SET created=now()-interval '1 hour' WHERE report_id=:k"), {"k":key})
+    assert staff.get(url).status_code == 404

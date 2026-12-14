@@ -709,3 +709,115 @@ test("CC02 coach can follow up without editing a medication", async ({
   await expect(page.getByText("Create follow-up")).toBeEnabled();
   await verify(page, "coach-plans");
 });
+
+test("PT10 review, keyboard confirmation and retry", async ({ page }) => {
+  await page.route("**/surveys/v1", (r) =>
+    r.fulfill({ json: { survey_open: true, version: 1 } }),
+  );
+  const keys: string[] = [];
+  await page.route("**/surveys/v1/responses", (r) => {
+    keys.push(r.request().headers()["idempotency-key"]);
+    return keys.length === 1
+      ? r.abort()
+      : r.fulfill({ json: "demo-confirmation" });
+  });
+  await page.goto("/surveys");
+  const select = page.getByRole("combobox");
+  await select.waitFor();
+  await page.getByText("Review answer").first().click();
+  await expect(select).toBeFocused();
+  await select.selectOption({ label: "Easy" });
+  await page.getByText("Review answer").first().press("Enter");
+  await verify(page, "survey");
+  await page.getByText("Confirm submission").press("Enter");
+  await expect(page.getByText(/Submission unconfirmed/)).toBeVisible();
+  await page.getByText("Confirm submission").click();
+  await expect(page.getByText(/demo-confirmation/)).toBeVisible();
+  expect(keys[1]).toBe(keys[0]);
+});
+test("PT09 explains resource matching", async ({ page }) => {
+  await page.route("**/feed", (r) =>
+    r.fulfill({
+      json: {
+        personalized: true,
+        items: [
+          {
+            title: "Activity journal",
+            content:
+              "Use the journal to prepare questions for your next visit.",
+            source: "Demo clinic",
+            reviewed: "2026-01-01",
+            language: "English",
+            why: "Condition match",
+          },
+        ],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/learn");
+  await page.getByText(/Why shown/).waitFor();
+  await verify(page, "learn");
+});
+test("AD02 suppressed snapshot and audit", async ({ page }) => {
+  await page.route("**/admin/metrics*", (r) =>
+    r.fulfill({
+      json: {
+        as_of: "2026-01-01",
+        cohort: null,
+        settings: { version: 0, survey_open: true },
+        recent: [
+          {
+            action: "operations.metrics",
+            allowed: true,
+            occurred_at: "2026-01-01",
+          },
+        ],
+        reports: [],
+      },
+    }),
+  );
+  await page.goto("/admin/overview");
+  await page.getByText(/Suppressed/).waitFor();
+  await verify(page, "operations");
+});
+test("AD03 requires evidence to take a case", async ({ page }) => {
+  await page.route("**/privacy/requests", (r) =>
+    r.fulfill({
+      json: [
+        {
+          receipt: "demo-case",
+          answer: "Request a copy of demo records",
+          due: "2025-01-01",
+          version: 0,
+          state: "open",
+          mine: false,
+          history: [],
+        },
+      ],
+    }),
+  );
+  await page.goto("/admin/privacy");
+  await expect(page.getByText("Assign to me")).toBeDisabled();
+  await page.getByLabel("Review evidence").fill("Checked request");
+  await expect(page.getByText("Assign to me")).toBeEnabled();
+  await verify(page, "privacy");
+});
+test("DR02 order stays in draft", async ({ page }) => {
+  await page.route("**/clinics/*/encounters", (r) =>
+    r.fulfill({
+      json: [
+        {
+          plan_id: "demo-plan",
+          patient_label: "Demo patient",
+          version: 0,
+          plan_version: 2,
+        },
+      ],
+    }),
+  );
+  await page.goto("/provider/encounters");
+  await page.getByText(/Draft only/).waitFor();
+  await expect(page.getByText("Save encounter")).toBeDisabled();
+  await verify(page, "encounter");
+});

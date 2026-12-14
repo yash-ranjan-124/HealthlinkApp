@@ -41,3 +41,6 @@ with engine().begin() as db:
     db.execute(text("GRANT SELECT, UPDATE (approved_at,rationale,version) ON healthlink.care_plan TO hl_api"))
     db.execute(text("GRANT SELECT, INSERT ON healthlink.adherence, healthlink.follow_up TO hl_api"))
     db.execute(text("GRANT SELECT, INSERT, UPDATE ON healthlink.plan_preference, healthlink.seen TO hl_api"))
+    db.execute(text("GRANT SELECT ON healthlink.reviewer, healthlink.resource, healthlink.queue_age, healthlink.audit_summary TO hl_api"))
+    db.execute(text("GRANT SELECT, INSERT ON healthlink.submission, healthlink.case_action, healthlink.report_snapshot TO hl_api"))
+    db.execute(text("GRANT SELECT, INSERT, UPDATE ON healthlink.setting, healthlink.feed_choice, healthlink.encounter TO hl_api"))
