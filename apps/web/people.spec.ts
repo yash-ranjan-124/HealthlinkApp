@@ -526,3 +526,64 @@ test("PT06 retries preserve the idempotency key and selected purpose", async ({
   await page.getByText("Confirm booking").click();
   await expect(page.getByText("Visit confirmed.")).toBeVisible();
 });
+
+test("PT08 retries with the same key and clears revoked messages", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/inbox/events", (r) =>
+    r.fulfill({
+      contentType: "text/event-stream",
+      body: "retry: 60000\ndata: refresh\n\n",
+    }),
+  );
+  await page.route("**/clinics/*/inbox", (r) =>
+    r.fulfill({
+      json: [
+        {
+          request_id: "12345678",
+          display_name: "Sam Demo",
+          skill: "Activity coaching",
+        },
+      ],
+    }),
+  );
+  const keys: string[] = [];
+  let revoked = false;
+  await page.route("**/threads/*/messages*", async (r) => {
+    if (revoked) return r.fulfill({ status: 403 });
+    if (r.request().method() === "POST") {
+      keys.push(r.request().headers()["idempotency-key"]);
+      return keys.length === 1 ? r.abort() : r.fulfill({ json: 2 });
+    }
+    return r.fulfill({
+      json: r.request().url().endsWith("after=0")
+        ? [
+            {
+              mine: false,
+              position: 1,
+              body: "How did your walk go?",
+              sent_at: "2026-01-01T10:00:00Z",
+            },
+          ]
+        : [],
+    });
+  });
+  await page.goto("/inbox");
+  await expect(page.getByText("How did your walk go?")).toBeVisible();
+  const input = page.getByRole("textbox", { name: "Message" });
+  await input.fill("I walked around the park this morning.");
+  await verify(page, "inbox");
+  await input.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Failed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Retry" }).press("Enter");
+  await expect(page.getByText("Sent", { exact: true })).toBeVisible();
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  revoked = true;
+  await input.fill("Another note");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText(/Conversation unavailable/)).toBeVisible();
+  await expect(page.getByRole("log")).toHaveCount(0);
+});

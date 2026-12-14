@@ -12,6 +12,7 @@ from .platform.access import router as access_router
 from .modules.people.router import router as people_router
 from .modules.care.router import router as care_router
 from .modules.readings.router import router as readings_router
+from .modules.inbox.router import router as inbox_router
 from .modules.visits.router import router as visits_router
 
 app = FastAPI(title="Healthlink", version="1.0")
@@ -20,6 +21,7 @@ app.include_router(access_router)
 app.include_router(people_router)
 app.include_router(care_router)
 app.include_router(readings_router)
+app.include_router(inbox_router)
 app.include_router(visits_router)
 
 
@@ -43,7 +45,7 @@ def live() -> Health:
 @app.get("/health/ready", responses={503: {"description": "Database unavailable"}})
 def ready(db: Session = Depends(session)) -> Health:
     try:
-        if current_revision(db) == "0007":
+        if current_revision(db) == "0008":
             return Health()
     except SQLAlchemyError:
         pass
