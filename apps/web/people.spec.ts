@@ -531,6 +531,7 @@ test("PT08 retries with the same key and clears revoked messages", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/threads/*/seen/*", (r) => r.fulfill({ status: 204 }));
   await page.route("**/inbox/events", (r) =>
     r.fulfill({
       contentType: "text/event-stream",
@@ -551,7 +552,8 @@ test("PT08 retries with the same key and clears revoked messages", async ({
   const keys: string[] = [];
   let revoked = false;
   await page.route("**/threads/*/messages*", async (r) => {
-    if (revoked) return r.fulfill({ status: 403 });
+    if (revoked && r.request().method() === "POST")
+      return r.fulfill({ status: 403 });
     if (r.request().method() === "POST") {
       keys.push(r.request().headers()["idempotency-key"]);
       return keys.length === 1 ? r.abort() : r.fulfill({ json: 2 });
@@ -586,4 +588,124 @@ test("PT08 retries with the same key and clears revoked messages", async ({
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText(/Conversation unavailable/)).toBeVisible();
   await expect(page.getByRole("log")).toHaveCount(0);
+});
+
+const planItem = {
+  plan_id: "example",
+  goal: "Keep a daily activity journal",
+  medication: "Sample A",
+  due_at: "2026-01-01T10:00:00Z",
+  approved_at: "2025-12-30T10:00:00Z",
+  status: "unreported",
+};
+test("PT07 report once and mute Today without changing schedule", async ({
+  page,
+}) => {
+  let muted = false,
+    count = 0;
+  await page.route("**/me/plan", (r) =>
+    r.fulfill({
+      json: {
+        muted,
+        items: [{ ...planItem, status: count ? "skipped" : "unreported" }],
+      },
+    }),
+  );
+  await page.route("**/me/preferences", (r) => {
+    muted = r.request().postDataJSON().muted;
+    return r.fulfill({ status: 204 });
+  });
+  await page.route("**/adherence-events", (r) => {
+    expect(r.request().postDataJSON().result).toBe("skipped");
+    count++;
+    return r.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/health/plan");
+  await page.getByText(/unreported$/).waitFor();
+  await verify(page, "care-plan");
+  await page.getByRole("button", { name: /Mute Today/ }).press("Enter");
+  await expect(page.getByText(/Resume Today/)).toBeVisible();
+  await page.getByText("Mark skipped").click();
+  await expect(page.getByText(/status: skipped/)).toBeVisible();
+  expect(count).toBe(1);
+});
+test("PT02 Today allows independent retry of reminder data", async ({
+  page,
+}) => {
+  let retry = false;
+  await page.route("**/me/plan", (r) =>
+    retry
+      ? r.fulfill({ json: { items: [planItem], muted: false } })
+      : r.fulfill({ status: 503 }),
+  );
+  await page.route("**/me/today", (r) =>
+    r.fulfill({
+      json: {
+        unread: 2,
+        visit: null,
+        latest: null,
+        tasks: [{ note: "Discuss the journal", due_at: planItem.due_at }],
+      },
+    }),
+  );
+  await page.goto("/today");
+  await expect(page.getByText(/2 unread/)).toBeVisible();
+  retry = true;
+  await page.getByText("Reload").click();
+  await expect(page.getByText(/awaiting a report/)).toBeVisible();
+  await verify(page, "today-care");
+});
+test("DR01 stale decision requires a fresh review", async ({ page }) => {
+  await page.route("**/reviews", (r) =>
+    r.fulfill({
+      json: [
+        {
+          ...planItem,
+          patient_label: "Demo patient",
+          version: 2,
+          may_sign: true,
+          allergies: null,
+          source: "Activity journal",
+        },
+      ],
+    }),
+  );
+  await page.route("**/care-plans/*/approve", (r) =>
+    r.fulfill({ status: 409 }),
+  );
+  await page.goto("/provider/review");
+  await expect(page.getByText("Allergies: Unknown")).toBeVisible();
+  const approve = page.getByText("Approve version 2");
+  await expect(approve).toBeDisabled();
+  await page
+    .getByLabel(/Review rationale/)
+    .fill("Reviewed the synthetic journal.");
+  await verify(page, "provider-review");
+  await approve.click();
+  await expect(page.getByText(/record changed/)).toBeVisible();
+  await expect(approve).toHaveCount(0);
+});
+test("CC02 coach can follow up without editing a medication", async ({
+  page,
+}) => {
+  await page.route("**/clinics/*/coach/plans", (r) =>
+    r.fulfill({
+      json: [
+        {
+          assignment: "demo",
+          display_name: "Demo patient",
+          items: [planItem],
+          tasks: [],
+        },
+      ],
+    }),
+  );
+  await page.goto("/coach/plans");
+  await expect(page.getByText(/Sample A/)).toBeVisible();
+  await expect(page.getByText("Mark taken")).toHaveCount(0);
+  await page.getByLabel(/Follow-up note/).fill("Review journal");
+  await page.getByLabel(/Due in local time/).fill("2030-01-01T10:00");
+  await expect(page.getByText("Create follow-up")).toBeEnabled();
+  await verify(page, "coach-plans");
 });

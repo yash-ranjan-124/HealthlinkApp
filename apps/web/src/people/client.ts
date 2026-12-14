@@ -1,3 +1,4 @@
+import { plans, type Plans } from "../plans/client";
 import { mailbox, type Mailbox } from "../inbox/client";
 import { schedule, type Schedule } from "../visits/client";
 import { monitoring } from "../readings/client";
@@ -19,6 +20,7 @@ export class ClinicError extends Error {
   }
 }
 export interface PeopleClient {
+  plans: Plans;
   inbox: Mailbox;
   schedule: Schedule;
   monitor: ReturnType<typeof monitoring>;
@@ -69,6 +71,7 @@ export function peopleClient(sessions: SessionClient): PeopleClient {
   return {
     care: careClient(request),
     monitor: monitoring(request),
+    plans: plans(request),
     inbox: mailbox(request, http.defaults.baseURL!),
     schedule: schedule(request),
     profile: () => request("/me/profile"),

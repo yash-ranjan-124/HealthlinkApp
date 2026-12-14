@@ -35,6 +35,16 @@ function synthetic(): PeopleClient {
     },
   ];
   return {
+    plans: {
+      today: async () => ({ latest: null, visit: null, unread: 0, tasks: [] }),
+      schedule: async () => ({ items: [], muted: false }),
+      coach: async () => [],
+      reviews: async () => [],
+      approve: async () => {},
+      report: async () => {},
+      mute: async () => {},
+      follow: async () => {},
+    },
     monitor: demoMonitor(),
     inbox: {
       list: async () => [
@@ -156,3 +166,4 @@ export const Readings = { args: { path: "/health/readings" } };
 export const Reviews = { args: { path: "/coach/alerts" } };
 export const Visits = { args: { path: "/visits" } };
 export const Inbox = { args: { path: "/inbox" } };
+export const Today = { args: { path: "/today" } };

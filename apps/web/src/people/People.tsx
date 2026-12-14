@@ -1,3 +1,9 @@
+import {
+  Today,
+  PatientPlan,
+  PlanReviews,
+  CoachPlans,
+} from "../plans/Workspaces";
 import { Inbox } from "../inbox/Inbox";
 import { Visits } from "../visits/Visits";
 import { Readings } from "../readings/Readings";
@@ -278,6 +284,10 @@ function Invitations({ api }: Props) {
   );
 }
 export const pages = {
+  "/today": { title: "Today", View: Today },
+  "/health/plan": { title: "Care plan", View: PatientPlan },
+  "/provider/review": { title: "Plan review", View: PlanReviews },
+  "/coach/plans": { title: "Patient follow-ups", View: CoachPlans },
   "/inbox": { title: "Inbox", View: Inbox },
   "/visits": { title: "Visits", View: Visits },
   "/health/readings": { title: "My readings", View: Readings },

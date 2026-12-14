@@ -90,6 +90,8 @@ def exchange(config, code, verifier, nonce):
             if not isinstance(methods, list) or "mfa" not in methods:
                 raise ValueError
         expiry = min(identity["exp"], access["exp"], int(time.time()) + 300)
-        return identity["sub"], kind == "staff", expiry
+        when = identity.get("auth_time")
+        fresh = when if type(when) is int and 0 < when <= identity["iat"] else None
+        return identity["sub"], kind == "staff", expiry, fresh
     except (jwt.PyJWTError, httpx.HTTPError, ValueError, TypeError, KeyError, OverflowError, AttributeError):
         raise HTTPException(401, "Sign-in failed") from None

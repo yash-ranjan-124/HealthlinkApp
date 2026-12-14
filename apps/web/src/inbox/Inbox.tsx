@@ -40,6 +40,7 @@ function Conversation({
           setError(false);
           if (page.length) {
             cursor.current = page[page.length - 1].position;
+            void box.seen?.(id, cursor.current).catch(() => {});
             setItems((old) => [
               ...old.filter((i) => i.position < page[0].position),
               ...page,

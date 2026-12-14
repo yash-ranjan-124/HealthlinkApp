@@ -25,6 +25,7 @@ class Scope:
     request_id: UUID
     action: str
     target: UUID
+    auth_time: int | None = None
 
     def record(self, allowed, event=None):
         grants.record(self.db, request_id=self.request_id, clinic=self.clinic,
@@ -54,6 +55,7 @@ def authorize(action, admin=False, patient=False, coach=False):
         if not principal:
             scope.deny()
         scope.actor = principal.actor
+        scope.auth_time = identity.auth_time
         grants.bind_context(db, actor=scope.actor)
         if not principal.active:
             scope.deny()
