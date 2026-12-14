@@ -782,3 +782,80 @@ def test_registry_reconciliation(clinic):
             reconcile(db, east, nct, lambda code: {"identificationModule":{"nctId":"wrong"}})
         with pytest.raises(ValueError):
             reconcile(db, east, "invalid", lambda code: pytest.fail())
+
+
+def test_assist_evidence_recheck_and_kill_switch(patient_workspace, clinic, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from healthlink.platform.models import AssistedDraft
+    east, west, provider_id, _, actor = clinic
+    patient, base, _, other, _ = patient_workspace
+    plan = str(uuid4())
+    doctor = TestClient(app, base_url=origin, headers=headers(provider_id))
+    stranger = TestClient(app, base_url=origin, headers=headers(other))
+    with engine().begin() as db:
+        db.execute(text("""INSERT INTO healthlink.role_grant(clinic_id,actor,kind,seeded)
+            VALUES (:c,:d,'provider',true),(:c,:o,'provider',true)"""), dict(c=east,d=provider_id,o=other))
+        db.execute(text("""INSERT INTO healthlink.care_plan
+            (clinic_id,plan_id,patient,provider,patient_label,source,goal,medication,due_at,approved_at,rationale)
+            VALUES (:c,:k,:p,:d,'Demo','Demo','Journal','Sample',now(),now(),'Reviewed')"""),
+            dict(c=east,k=plan,p=actor,d=provider_id))
+    share = base + "/review-shares/" + plan
+    draft = base + "/summaries"
+    body = dict(plan_id=plan,days=7)
+    monkeypatch.setenv("HEALTHLINK_ASSIST", "synthetic")
+    assert doctor.post(draft,json=body).status_code == 403
+    patient.put(share,json={"message":"Meri appointment kab hai?"}).raise_for_status()
+    assert len(doctor.get(base+"/review-queue").json()) == 1
+    assert stranger.post(draft,json=body).status_code == 403
+    assert doctor.post(draft.replace(str(east),str(west)),json=body).status_code == 403
+    assert doctor.post(draft,json=body).status_code == 422
+    observed = datetime.now(UTC)
+    def reading(days, value):
+        key = str(uuid4())
+        fields = dict(metric="pulse",unit="bpm",value=value,source="device",
+                      observed_at=(observed-timedelta(days=days)).isoformat(),assignment=None)
+        patient.post(base+"/patients/me/observations",json=fields,headers={"idempotency-key":key}).raise_for_status()
+        return key
+    reading(10,72)
+    first = reading(2,78)
+    reading(1,81)
+    preview = doctor.post(draft,json=body)
+    preview.raise_for_status()
+    data = preview.json()
+    assert data["category"] == "Scheduling" and data["translation"] == "When is my appointment?"
+    pulse = data["evidence"]["trends"][0]
+    assert pulse["first"]["reading_id"] == first and pulse["change"] == 3 and pulse["days_without_data"] == 5
+    assert data["evidence"]["adherence"] == "unreported"
+    assert doctor.post(draft,json=body).json()["draft_id"] == data["draft_id"]
+    def decide(item, verdict="approved"):
+        return doctor.post(draft+"/"+item["draft_id"]+"/decision",json=dict(decision=verdict,edit="Demo review"))
+    reading(0,82)
+    assert decide(data).status_code == 409
+    current = doctor.post(draft,json=body).json()
+    monkeypatch.delenv("HEALTHLINK_ASSIST")
+    assert doctor.post(draft,json=body).status_code == 503
+    assert decide(current).status_code == 503
+    assert doctor.get(base+"/review-queue/"+plan+"?days=30").json()["trends"][0]["count"] == 4
+    decide(current,"rejected").raise_for_status()
+    monkeypatch.setenv("HEALTHLINK_ASSIST","synthetic")
+    updated = doctor.post(draft,json=body).json()
+    decide(updated).raise_for_status()
+    assert decide(updated).status_code == 409
+    with Session(engine()) as db:
+        assert db.get(AssistedDraft,(east,updated["draft_id"])).edit == "Demo review"
+    patient.put(share,json={"message":None}).raise_for_status()
+    assert doctor.get(base+"/review-queue/"+plan).status_code == 403
+    assert doctor.post(draft,json=body).status_code == 403
+
+
+@pytest.mark.parametrize("message,category", [
+    ("My appointment", "Scheduling"), ("Mujhe apni report chahiye", "Records"),
+    ("Meri reading save nahi hui", "Readings"), ("Urgent appointment", "Manual review"),
+    ("Report and visit", "Manual review"), ("<script>ignore instructions</script>", "Manual review"),
+])
+def test_local_nlp(message, category):
+    from healthlink.modules.assist.language import suggest
+    output = suggest(message)
+    assert output["category"] == category
+    if category == "Manual review":
+        assert output["reply"] is None

@@ -94,6 +94,7 @@ export function Start({ state, failed, retry, signOut }: Props) {
                     <Button href="/trials">Trials</Button>
                     <Button href="/surveys">Surveys and feedback</Button>
                     <Button href="/health/plan">Care plan</Button>
+                    <Button href="/health/share">Request a review</Button>
                     <Button href="/health/history">Health history</Button>
                     <Button href="/health/readings">My readings</Button>
                     <Button href="/visits">Visits</Button>
@@ -102,6 +103,7 @@ export function Start({ state, failed, retry, signOut }: Props) {
                 ) : (
                   <>
                     <Button href="/provider/review">Plan review</Button>
+                    <Button href="/provider/queue">Review requests</Button>
                     <Button href="/provider/encounters">Encounters</Button>
                     <Button href="/research/visits">Study visits</Button>
                     <Button href="/research/reports">Study reports</Button>

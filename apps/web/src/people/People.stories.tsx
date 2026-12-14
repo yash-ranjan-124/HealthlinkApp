@@ -35,6 +35,26 @@ function synthetic(): PeopleClient {
     },
   ];
   return {
+    assist: {
+      choices: async () => [
+        {
+          plan_id: "demo",
+          goal: "Activity journal",
+          provider: "demo-provider",
+          display_name: "Demo provider",
+          expires: null,
+        },
+      ],
+      queue: async () => [],
+      share: async () => {},
+      manual: async () => {
+        throw new Error();
+      },
+      generate: async () => {
+        throw new Error();
+      },
+      decide: async () => {},
+    },
     research: {
       catalog: async () => [],
       visits: async () => [],
@@ -199,3 +219,4 @@ export const Inbox = { args: { path: "/inbox" } };
 export const Today = { args: { path: "/today" } };
 export const Surveys = { args: { path: "/surveys" } };
 export const Trials = { args: { path: "/trials" } };
+export const ShareReview = { args: { path: "/health/share" } };

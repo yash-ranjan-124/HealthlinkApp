@@ -743,6 +743,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clinics/{clinic_id}/review-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue */
+        get: operations["queue_api_v1_clinics__clinic_id__review_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/review-queue/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Manual */
+        get: operations["manual_api_v1_clinics__clinic_id__review_queue__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/review-shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shares */
+        get: operations["shares_api_v1_clinics__clinic_id__review_shares_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/review-shares/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Share */
+        put: operations["share_api_v1_clinics__clinic_id__review_shares__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinics/{clinic_id}/reviews": {
         parameters: {
             query?: never;
@@ -822,6 +890,40 @@ export interface paths {
         get: operations["visits_api_v1_clinics__clinic_id__study_visits_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate */
+        post: operations["generate_api_v1_clinics__clinic_id__summaries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/summaries/{key}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_clinics__clinic_id__summaries__key__decision_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1218,12 +1320,71 @@ export interface components {
              */
             reason: "At capacity" | "Schedule conflict" | "Outside my scope";
         };
+        /** DraftDecision */
+        DraftDecision: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "rejected";
+            /** Edit */
+            edit: string;
+        };
+        /** DraftInput */
+        DraftInput: {
+            /**
+             * Days
+             * @enum {integer}
+             */
+            days: 7 | 30;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+        };
+        /** DraftView */
+        DraftView: {
+            /** Category */
+            category: string;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            evidence: components["schemas"]["Evidence"];
+            /** Model */
+            model: string;
+            /** Reply */
+            reply: string | null;
+            /** Translation */
+            translation: string | null;
+        };
         /** Edit */
         Edit: {
             /** Display Name */
             display_name: string;
             /** Language */
             language: string;
+        };
+        /** Education */
+        Education: {
+            /** Content */
+            content: string;
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /**
+             * Reviewed
+             * Format: date-time
+             */
+            reviewed: string;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
         };
         /** EncounterInput */
         EncounterInput: {
@@ -1270,6 +1431,44 @@ export interface components {
             referral: string | null;
             /** Version */
             version: number;
+        };
+        /** Evidence */
+        Evidence: {
+            /** Adherence */
+            adherence: string;
+            /**
+             * Days
+             * @enum {integer}
+             */
+            days: 7 | 30;
+            /**
+             * Due
+             * Format: date-time
+             */
+            due: string;
+            education: components["schemas"]["Education"] | null;
+            /** Goal */
+            goal: string;
+            /** Last Review */
+            last_review: string | null;
+            /** Message */
+            message: string;
+            /** Patient Label */
+            patient_label: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Plan Version */
+            plan_version: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Trends */
+            trends: components["schemas"]["Trend"][];
         };
         /** Feed */
         Feed: {
@@ -1474,6 +1673,25 @@ export interface components {
              */
             status: "taken" | "skipped" | "unreported";
         };
+        /** Point */
+        Point: {
+            /** Metric */
+            metric: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /**
+             * Reading Id
+             * Format: uuid
+             */
+            reading_id: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
         /** Preference */
         Preference: {
             /** Muted */
@@ -1667,6 +1885,21 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ReviewRequest */
+        ReviewRequest: {
+            /**
+             * Expires
+             * Format: date-time
+             */
+            expires: string;
+            /** Patient Label */
+            patient_label: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+        };
         /** ScheduleView */
         ScheduleView: {
             /** Items */
@@ -1688,6 +1921,30 @@ export interface components {
             survey_open: boolean;
             /** Version */
             version: number;
+        };
+        /** ShareInput */
+        ShareInput: {
+            /** Message */
+            message: string | null;
+        };
+        /** ShareOption */
+        ShareOption: {
+            /** Display Name */
+            display_name: string | null;
+            /** Expires */
+            expires: string | null;
+            /** Goal */
+            goal: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Provider
+             * Format: uuid
+             */
+            provider: string;
         };
         /** SlotView */
         SlotView: {
@@ -1887,6 +2144,21 @@ export interface components {
             version: number;
             /** Visit */
             visit?: string | null;
+        };
+        /** Trend */
+        Trend: {
+            /** Change */
+            change: number | null;
+            /** Count */
+            count: number;
+            /** Days Without Data */
+            days_without_data: number;
+            first: components["schemas"]["Point"] | null;
+            latest: components["schemas"]["Point"] | null;
+            /** Metric */
+            metric: string;
+            /** Unit */
+            unit: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3658,6 +3930,136 @@ export interface operations {
             };
         };
     };
+    queue_api_v1_clinics__clinic_id__review_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRequest"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manual_api_v1_clinics__clinic_id__review_queue__key__get: {
+        parameters: {
+            query?: {
+                days?: "7" | "30";
+            };
+            header?: never;
+            path: {
+                key: string;
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Evidence"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shares_api_v1_clinics__clinic_id__review_shares_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOption"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_api_v1_clinics__clinic_id__review_shares__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reviews_api_v1_clinics__clinic_id__reviews_get: {
         parameters: {
             query?: never;
@@ -3802,6 +4204,75 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StudyView"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_api_v1_clinics__clinic_id__summaries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_api_v1_clinics__clinic_id__summaries__key__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

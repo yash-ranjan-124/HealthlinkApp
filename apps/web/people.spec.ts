@@ -908,3 +908,99 @@ test("TR02 report only exposes aggregate values", async ({ page }) => {
   await expect(page.getByText("Download aggregate CSV")).toBeVisible();
   await verify(page, "study-reports");
 });
+
+const reviewPlan = "00000000-0000-4000-8000-000000000005";
+const reviewPath = "/provider/review/" + reviewPlan + "/draft";
+const point = {
+  metric: "pulse",
+  unit: "bpm",
+  reading_id: "sample-02",
+  value: 81,
+  observed_at: "2026-12-13T09:00:00Z",
+};
+const evidence = {
+  plan_id: reviewPlan,
+  plan_version: 2,
+  patient_label: "Demo patient",
+  goal: "Keep an activity journal",
+  due: "2026-12-12T09:00:00Z",
+  adherence: "unreported",
+  message: "Meri appointment kab hai?",
+  days: 7,
+  start: "2026-12-08T00:00:00Z",
+  trends: [
+    {
+      metric: "pulse",
+      unit: "bpm",
+      count: 2,
+      days_without_data: 5,
+      first: {
+        ...point,
+        reading_id: "sample-01",
+        value: 78,
+        observed_at: "2026-12-11T09:00:00Z",
+      },
+      latest: point,
+      change: 3,
+    },
+  ],
+};
+test("AI01 shows cited facts and closes stale evidence", async ({ page }) => {
+  await page.route("**/review-queue/*?days=*", (r) =>
+    r.fulfill({ json: evidence }),
+  );
+  await page.route("**/summaries", (r) =>
+    r.fulfill({
+      json: {
+        draft_id: "demo",
+        model: "extractive-en-hi-v1",
+        evidence,
+        category: "Scheduling",
+        translation: "When is my appointment?",
+        reply: "Could you confirm which visit you are asking about?",
+      },
+    }),
+  );
+  await page.route("**/summaries/demo/decision", (r) =>
+    r.fulfill({ status: 409 }),
+  );
+  await page.goto(reviewPath);
+  await page.getByText("Generate cited draft").press("Enter");
+  await expect(page.getByText(/sample-01/)).toBeVisible();
+  await expect(page.getByText(/When is my appointment/)).toBeVisible();
+  await verify(page, "assisted-review");
+  await page.getByLabel("Reviewer note or edited reply").fill("Checked source");
+  await page.getByText("Approve draft").click();
+  await expect(page.getByText(/record changed/)).toBeVisible();
+  await expect(page.getByText(/sample-01/)).toHaveCount(0);
+});
+test("AI01 disabled generation preserves manual trends", async ({ page }) => {
+  await page.route("**/review-queue/*?days=*", (r) =>
+    r.fulfill({ json: evidence }),
+  );
+  await page.route("**/summaries", (r) => r.fulfill({ status: 503 }));
+  await page.goto(reviewPath);
+  await page.getByText("Generate cited draft").click();
+  await page.getByText(/Drafting unavailable/).waitFor();
+  await expect(page.getByText(/5 of 7/)).toBeVisible();
+  await expect(page.getByText("Approve draft")).toHaveCount(0);
+});
+test("AI01 patient sharing requires explicit input", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/review-shares", (r) =>
+    r.fulfill({
+      json: [
+        {
+          plan_id: reviewPlan,
+          goal: "Activity journal",
+          display_name: "Demo provider",
+          expires: null,
+        },
+      ],
+    }),
+  );
+  await page.goto("/health/share");
+  await expect(page.getByText("Share for 24 hours")).toBeDisabled();
+  await page.getByLabel("Message for review").fill(evidence.message);
+  await verify(page, "review-share");
+});

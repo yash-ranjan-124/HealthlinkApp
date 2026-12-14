@@ -1,3 +1,4 @@
+import { ShareReview, Queue, Draft } from "../assist/Review";
 import { Trials, StudyVisits, StudyReports } from "../research/Studies";
 import { Learn, Surveys } from "../operations/Patient";
 import {
@@ -292,6 +293,9 @@ function Invitations({ api }: Props) {
   );
 }
 export const pages = {
+  "/health/share": { title: "Request a review", View: ShareReview },
+  "/provider/queue": { title: "Review requests", View: Queue },
+  "/provider/review/:id/draft": { title: "Evidence review", View: Draft },
   "/trials": { title: "Trials", View: Trials },
   "/research/visits": { title: "Study visits", View: StudyVisits },
   "/research/reports": { title: "Study reports", View: StudyReports },

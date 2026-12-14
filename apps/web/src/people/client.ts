@@ -1,3 +1,4 @@
+import { assist, type Assist } from "../assist/client";
 import { research, type Research } from "../research/client";
 import { operations, type Operations } from "../operations/client";
 import { plans, type Plans } from "../plans/client";
@@ -22,6 +23,7 @@ export class ClinicError extends Error {
   }
 }
 export interface PeopleClient {
+  assist: Assist;
   research: Research;
   ops: Operations;
   plans: Plans;
@@ -75,6 +77,7 @@ export function peopleClient(sessions: SessionClient): PeopleClient {
   return {
     care: careClient(request),
     monitor: monitoring(request),
+    assist: assist(request),
     research: research(request, http.defaults.baseURL!),
     ops: operations(request, http.defaults.baseURL!),
     plans: plans(request),
