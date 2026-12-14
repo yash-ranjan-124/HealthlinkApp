@@ -693,3 +693,92 @@ def test_operations(patient_workspace, clinic):
     with engine().begin() as db:
         db.execute(text("UPDATE healthlink.report_snapshot SET created=now()-interval '1 hour' WHERE report_id=:k"), {"k":key})
     assert staff.get(url).status_code == 404
+
+
+def test_research_pilot(patient_workspace, clinic):
+    patient, base, investigator, sponsor, _ = patient_workspace
+    east, _, _, _, person = clinic
+    site, other = uuid4(), uuid4()
+    args = dict(c=east, i=investigator, a=sponsor, s=site, t=other)
+    staff = TestClient(app, base_url=origin, headers=headers(investigator))
+    aggregate = TestClient(app, base_url=origin, headers=headers(sponsor))
+    with engine().begin() as db:
+        db.execute(text("""INSERT INTO healthlink.role_grant(clinic_id,actor,kind,seeded)
+            VALUES (:c,:i,'research',true),(:c,:a,'research',true)"""), args)
+        for key in (site, other):
+            db.execute(text("""INSERT INTO healthlink.study_site VALUES
+                (:c,:k,'DEMO','Demo site','Demo contact',:i,1,true,true,'Demo study','Demo sponsor',
+                'Activity','Pilot','RECRUITING','Demo criterion','2026-01-01',now(),'demo')"""), dict(args,k=key))
+        db.execute(text("""INSERT INTO healthlink.delegation VALUES
+            (:c,:s,:i,now()+interval '1 day',false),(:c,:s,:a,now()+interval '1 day',true)"""), args)
+    assert len(patient.get(base + "/studies").json()) == 2
+    def interest(key):
+        return patient.post(base + "/studies/" + str(key) + "/interest")
+    key = interest(site).json()
+    assert key == interest(site).json()
+    second = interest(other).json()
+    assert len(staff.get(base + "/study-visits").json()) == 1
+    assert aggregate.get(base + "/study-visits").json() == []
+    assert "suppressed" in aggregate.get(base + "/research/export").text
+    assert staff.get(base + "/research/export").status_code == 403
+    def step(actor, action, version, target=key, protocol=1, **kw):
+        return actor.post(base + "/enrollments/" + target + "/transitions",
+                          json=dict(version=version, action=action, protocol=protocol, evidence="Demo", **kw))
+    assert step(staff,"screen",1,second).status_code == 403
+    assert step(staff,"enroll",1).status_code == 403
+    step(patient,"authorize",1).raise_for_status()
+    assert step(staff,"enroll",2).status_code == 403
+    step(patient,"consent",2).raise_for_status()
+    step(staff,"screen",3,criterion="unknown").raise_for_status()
+    assert step(staff,"enroll",4).status_code == 403
+    step(staff,"screen",4,criterion="met").raise_for_status()
+    assert step(aggregate,"enroll",5).status_code == 403
+    step(staff,"enroll",5).raise_for_status()
+    assert step(staff,"enroll",5).status_code == 409
+    step(staff,"activate",6).raise_for_status()
+    step(staff,"schedule",7,visit="2032-01-01T10:00:00Z").raise_for_status()
+    step(staff,"safety",8).raise_for_status()
+    assert staff.get(base+"/study-visits").json()[0]["events"][0]["recipient"] == str(investigator)
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.study_site SET protocol=2 WHERE site_id=:s"),args)
+    assert step(staff,"complete",9,protocol=2).status_code == 403
+    step(patient,"authorize",9,protocol=2).raise_for_status()
+    step(patient,"consent",10,protocol=2).raise_for_status()
+    step(staff,"screen",11,protocol=2,criterion="met").raise_for_status()
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.delegation SET expires=now() WHERE actor=:i"),args)
+        db.execute(text("UPDATE healthlink.study_site SET synced=now()-interval '10 days' WHERE site_id=:t"),args)
+    assert step(staff,"complete",12,protocol=2).status_code == 403
+    assert interest(other).status_code == 409
+    step(patient,"withdraw",12,protocol=2).raise_for_status()
+    record = next(r for r in patient.get(base+"/studies").json() if r["enrollment_id"]==key)
+    assert record["stage"] == "withdrawn" and record["visit"] is None and not record["actions"]
+
+
+def test_registry_reconciliation(clinic):
+    from healthlink.platform.models import StudySite
+    from worker.registry import reconcile
+
+    east, _, admin, _, _ = clinic
+    key, nct = uuid4(), "NCT00000000"
+    record = dict(identificationModule=dict(nctId=nct, briefTitle="Demo"),
+                  statusModule=dict(overallStatus="RECRUITING", lastUpdatePostDateStruct=dict(date="2026-01-01")),
+                  sponsorCollaboratorsModule=dict(leadSponsor=dict(name="Demo sponsor")),
+                  conditionsModule=dict(conditions=["Activity"]),
+                  eligibilityModule=dict(eligibilityCriteria="Changed"))
+    with engine().begin() as db:
+        db.execute(text("""INSERT INTO healthlink.study_site VALUES
+            (:c,:k,:n,'Demo site','Demo contact',:i,1,true,true,'Demo study','Demo sponsor',
+            'Activity','Pilot','RECRUITING','Original','2026-01-01',now(),'demo')"""),
+            dict(c=east,k=key,n=nct,i=admin))
+    with Session(engine()) as db:
+        for _ in range(2):
+            reconcile(db, east, nct, lambda code: record)
+            db.commit()
+            site = db.get(StudySite, (east, key))
+            assert site.title == "Demo" and not site.recruiting
+            assert len(site.fingerprint) == 64 and site.eligibility == "Changed"
+        with pytest.raises(ValueError):
+            reconcile(db, east, nct, lambda code: {"identificationModule":{"nctId":"wrong"}})
+        with pytest.raises(ValueError):
+            reconcile(db, east, "invalid", lambda code: pytest.fail())

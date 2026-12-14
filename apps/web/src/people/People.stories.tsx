@@ -35,6 +35,14 @@ function synthetic(): PeopleClient {
     },
   ];
   return {
+    research: {
+      catalog: async () => [],
+      visits: async () => [],
+      totals: async () => [],
+      transition: async () => {},
+      interest: async () => "demo",
+      exportUrl: "#",
+    },
     ops: {
       feed: async () => ({ personalized: false, items: [] }),
       personalize: async () => {},
@@ -190,3 +198,4 @@ export const Visits = { args: { path: "/visits" } };
 export const Inbox = { args: { path: "/inbox" } };
 export const Today = { args: { path: "/today" } };
 export const Surveys = { args: { path: "/surveys" } };
+export const Trials = { args: { path: "/trials" } };

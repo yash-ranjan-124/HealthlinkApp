@@ -433,6 +433,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clinics/{clinic_id}/enrollments/{key}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition */
+        post: operations["transition_api_v1_clinics__clinic_id__enrollments__key__transitions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinics/{clinic_id}/feed": {
         parameters: {
             query?: never;
@@ -692,6 +709,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clinics/{clinic_id}/research/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_v1_clinics__clinic_id__research_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/research/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Totals */
+        get: operations["totals_api_v1_clinics__clinic_id__research_totals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clinics/{clinic_id}/reviews": {
         parameters: {
             query?: never;
@@ -718,6 +769,57 @@ export interface paths {
         };
         /** Staff */
         get: operations["staff_api_v1_clinics__clinic_id__staff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/studies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_api_v1_clinics__clinic_id__studies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/studies/{key}/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Interest */
+        post: operations["interest_api_v1_clinics__clinic_id__studies__key__interest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clinics/{clinic_id}/study-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Visits */
+        get: operations["visits_api_v1_clinics__clinic_id__study_visits_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1512,6 +1614,24 @@ export interface components {
              */
             result: "taken" | "skipped";
         };
+        /** ResearchEvent */
+        ResearchEvent: {
+            /** Action */
+            action: string;
+            /**
+             * Created
+             * Format: date-time
+             */
+            created: string;
+            /** Evidence */
+            evidence: string;
+            /** Protocol */
+            protocol: number;
+            /** Recipient */
+            recipient: string | null;
+            /** Version */
+            version: number;
+        };
         /** Resolution */
         Resolution: {
             /**
@@ -1621,6 +1741,73 @@ export interface components {
             /** Specialty */
             specialty: string;
         };
+        /** StudyTotal */
+        StudyTotal: {
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Total */
+            total: number | null;
+        };
+        /** StudyView */
+        StudyView: {
+            /** Actions */
+            actions: string[];
+            /** Authorized */
+            authorized: boolean;
+            /** Available */
+            available: boolean;
+            /** Conditions */
+            conditions: string;
+            /** Consent */
+            consent: boolean;
+            /** Contact */
+            contact: string;
+            /** Criterion */
+            criterion: string;
+            /** Eligibility */
+            eligibility: string;
+            /** Enrollment Id */
+            enrollment_id: string | null;
+            /** Events */
+            events: components["schemas"]["ResearchEvent"][];
+            /** Phase */
+            phase: string;
+            /** Protocol */
+            protocol: number;
+            /** Reason */
+            reason: string;
+            /** Registry */
+            registry: string;
+            /** Site */
+            site: string;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Source Date */
+            source_date: string;
+            /** Sponsor */
+            sponsor: string;
+            /** Stage */
+            stage: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Synced
+             * Format: date-time
+             */
+            synced: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+            /** Visit */
+            visit: string | null;
+        };
         /** Submission */
         Submission: {
             /**
@@ -1678,6 +1865,28 @@ export interface components {
             unread: number;
             /** Visit */
             visit: string | null;
+        };
+        /** Transition */
+        Transition: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "authorize" | "consent" | "withdraw" | "screen" | "enroll" | "activate" | "schedule" | "deviation" | "safety" | "complete" | "discontinue";
+            /**
+             * Criterion
+             * @default unknown
+             * @enum {string}
+             */
+            criterion: "unknown" | "met" | "unmet";
+            /** Evidence */
+            evidence: string;
+            /** Protocol */
+            protocol: number;
+            /** Version */
+            version: number;
+            /** Visit */
+            visit?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2726,6 +2935,40 @@ export interface operations {
             };
         };
     };
+    transition_api_v1_clinics__clinic_id__enrollments__key__transitions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Transition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     feed_api_v1_clinics__clinic_id__feed_get: {
         parameters: {
             query?: never;
@@ -3355,6 +3598,66 @@ export interface operations {
             };
         };
     };
+    export_api_v1_clinics__clinic_id__research_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    totals_api_v1_clinics__clinic_id__research_totals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyTotal"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reviews_api_v1_clinics__clinic_id__reviews_get: {
         parameters: {
             query?: never;
@@ -3404,6 +3707,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Staff"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalog_api_v1_clinics__clinic_id__studies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    interest_api_v1_clinics__clinic_id__studies__key__interest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visits_api_v1_clinics__clinic_id__study_visits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyView"][];
                 };
             };
             /** @description Validation Error */

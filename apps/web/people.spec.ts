@@ -821,3 +821,90 @@ test("DR02 order stays in draft", async ({ page }) => {
   await expect(page.getByText("Save encounter")).toBeDisabled();
   await verify(page, "encounter");
 });
+
+const trial = {
+  site_id: "demo",
+  title: "Activity journal pilot",
+  site: "Demo clinic",
+  registry: "DEMO",
+  contact: "Demo study desk",
+  protocol: 1,
+  sponsor: "Example research team",
+  phase: "Pilot",
+  conditions: "Activity",
+  status: "RECRUITING",
+  synced: "2026-12-12T10:00:00Z",
+  source_date: "2026-12-10",
+  eligibility: "Uses a demo activity journal.",
+  available: true,
+  actions: [],
+  events: [],
+  criterion: "unknown",
+  reason: "Current authorization required",
+};
+test("PT11 interest stays separate from enrollment and withdrawal requires confirmation", async ({
+  page,
+}) => {
+  let interested = false;
+  await page.route("**/studies", (r) =>
+    r.fulfill({
+      json: [
+        interested
+          ? {
+              ...trial,
+              stage: "interest",
+              enrollment_id: "demo",
+              actions: ["withdraw", "authorize", "consent"],
+            }
+          : trial,
+        {
+          ...trial,
+          site_id: "closed",
+          available: false,
+          title: "Archived pilot",
+        },
+      ],
+    }),
+  );
+  await page.route("**/studies/demo/interest", (r) => {
+    interested = true;
+    return r.fulfill({ json: "demo" });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/trials");
+  await expect(page.getByText("Express interest").last()).toBeDisabled();
+  await page.getByText("Express interest").first().press("Enter");
+  await page.getByText(/Interest received/).waitFor();
+  await verify(page, "trials");
+  await page.getByText("Withdraw from study").click();
+  await expect(page.getByText("Confirm withdraw")).toBeVisible();
+});
+test("TR01 unknown evidence blocks enrollment", async ({ page }) => {
+  await page.route("**/study-visits", (r) =>
+    r.fulfill({
+      json: [
+        {
+          ...trial,
+          stage: "interest",
+          enrollment_id: "demo",
+          actions: ["screen"],
+          reason: "Eligibility requires evidence",
+        },
+      ],
+    }),
+  );
+  await page.goto("/research/visits");
+  await page.getByText("Record eligibility evidence").click();
+  await expect(page.getByText("Approve enrollment")).toHaveCount(0);
+  await expect(page.getByText("Confirm screen")).toBeDisabled();
+  await verify(page, "study-visits");
+});
+test("TR02 report only exposes aggregate values", async ({ page }) => {
+  await page.route("**/research/totals", (r) =>
+    r.fulfill({ json: [{ site_id: "Example", total: null }] }),
+  );
+  await page.goto("/research/reports");
+  await page.getByText(/Suppressed/).waitFor();
+  await expect(page.getByText("Download aggregate CSV")).toBeVisible();
+  await verify(page, "study-reports");
+});

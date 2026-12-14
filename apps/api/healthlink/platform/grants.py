@@ -45,6 +45,8 @@ def active_roles(db: Session, clinic: UUID, actor: UUID, staff: bool):
 
 def record(db: Session, *, request_id, clinic, actor, target, action, allowed, event):
     purpose = "access_management"
+    if action.startswith("research."):
+        purpose = "research"
     if action.startswith(("care.", "reading.", "review.", "visit.")):
         purpose = "care_coordination"
     elif action.startswith(("profile.", "condition.", "directory.")):

@@ -412,3 +412,60 @@ class ReportSnapshot(ClinicRow, Base):
     days: Mapped[int]
     cohort: Mapped[int | None]
     created: Mapped[datetime]
+
+
+class StudySite(ClinicRow, Base):
+    __tablename__ = "study_site"
+    site_id: Mapped[UUID] = mapped_column(primary_key=True)
+    registry_id: Mapped[str] = mapped_column("registry")
+    site: Mapped[str]
+    contact: Mapped[str]
+    investigator: Mapped[UUID]
+    protocol: Mapped[int]
+    approved: Mapped[bool]
+    recruiting: Mapped[bool]
+    title: Mapped[str]
+    sponsor: Mapped[str]
+    conditions: Mapped[str]
+    phase: Mapped[str]
+    status: Mapped[str]
+    eligibility: Mapped[str]
+    source_date: Mapped[str]
+    synced: Mapped[datetime]
+    fingerprint: Mapped[str]
+
+
+class Delegation(ClinicRow, Base):
+    __tablename__ = "delegation"
+    site_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    expires: Mapped[datetime]
+    aggregate_only: Mapped[bool]
+
+
+class Enrollment(ClinicRow, Base):
+    __tablename__ = "enrollment"
+    enrollment_id: Mapped[UUID] = mapped_column(primary_key=True)
+    site_id: Mapped[UUID]
+    patient: Mapped[UUID]
+    version: Mapped[int]
+    stage: Mapped[str]
+    consent: Mapped[int | None]
+    authority_version: Mapped[int | None]
+    expires: Mapped[datetime | None]
+    reviewed: Mapped[int | None]
+    criterion: Mapped[str]
+    visit: Mapped[datetime | None]
+
+
+class StudyEvent(ClinicRow, Base):
+    __tablename__ = "study_event"
+    enrollment_id: Mapped[UUID] = mapped_column(primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    protocol: Mapped[int]
+    actor: Mapped[UUID]
+    action: Mapped[str]
+    evidence: Mapped[str]
+    created: Mapped[datetime]
+    recipient: Mapped[UUID | None]
+    expires: Mapped[datetime | None]
