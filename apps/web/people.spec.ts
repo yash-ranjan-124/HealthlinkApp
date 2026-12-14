@@ -379,3 +379,150 @@ test("CC02 overdue review needs separate acknowledgement and resolution", async 
   await page.getByText("Resolve: Reviewed").click();
   await expect(page.getByText("Resolved: Reviewed")).toBeVisible();
 });
+
+test("PT06 repeated DST hour, failed move retains original and focuses alternatives", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  const first = {
+    slot_id: "first",
+    display_name: "Jordan Reed",
+    starts: "2027-11-07T05:00:00Z",
+    ends: "2027-11-07T05:30:00Z",
+  };
+  const second = {
+    ...first,
+    slot_id: "second",
+    starts: "2027-11-07T06:00:00Z",
+    ends: "2027-11-07T06:30:00Z",
+  };
+  const next = {
+    ...first,
+    slot_id: "next",
+    starts: "2027-11-08T15:00:00Z",
+    ends: "2027-11-08T15:30:00Z",
+  };
+  let taken = false,
+    cancelled = false,
+    moved = false;
+  await page.route("**/availability", (r) =>
+    r.fulfill({ json: taken ? [next] : [second, next] }),
+  );
+  await page.route("**/appointments", (r) =>
+    r.fulfill({
+      json: cancelled
+        ? []
+        : [
+            {
+              ...(moved ? next : first),
+              purpose: "Care planning",
+              notify: true,
+              visit_id: "v1",
+              version: moved ? 2 : 1,
+            },
+          ],
+    }),
+  );
+  await page.route("**/appointments/v1/reschedule", (r) => {
+    const data = r.request().postDataJSON();
+    expect(data.version).toBe(1);
+    if (data.slot_id === "second") {
+      taken = true;
+      return r.fulfill({ status: 409 });
+    }
+    moved = true;
+    return r.fulfill({ json: { visit_id: "v1", version: 2 } });
+  });
+  await page.route("**/appointments/v1/cancel", (r) => {
+    expect(r.request().postDataJSON().version).toBe(2);
+    cancelled = true;
+    return r.fulfill({ json: { visit_id: "v1", version: 3 } });
+  });
+  await page.goto("/visits");
+  await page.getByLabel("Time zone").selectOption("America/New_York");
+  await expect(page.getByText(/1:00 AM EDT/)).toBeVisible();
+  await page.getByText("Reschedule").click();
+  await page.getByRole("button", { name: /1:00 AM EST/ }).click();
+  await page.getByText("Confirm new time").click();
+  await expect(
+    page.getByText(
+      "This time was just booked. Your original visit is still confirmed.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Alternative times" }),
+  ).toBeFocused();
+  await expect(page.getByText(/1:00 AM EDT/)).toBeVisible();
+  await verify(page, "visit-conflict");
+  await page.getByRole("button", { name: /10:00 AM EST/ }).click();
+  await page.getByText("Confirm new time").click();
+  await expect(page.getByText("Visit rescheduled.")).toBeVisible();
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("Jordan Reed");
+    expect(dialog.message()).toContain("Nov 8");
+    await dialog.accept();
+  });
+  await page.getByText("Cancel visit").click();
+  await expect(page.getByText("Visit cancelled.")).toBeVisible();
+  await expect(page.getByText("No visits scheduled.")).toBeVisible();
+});
+
+test("PT06 retries preserve the idempotency key and selected purpose", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 920 });
+  const slot = {
+    display_name: "Sam Lee",
+    slot_id: "demo",
+    starts: "2027-07-06T12:00:00Z",
+    ends: "2027-07-06T12:30:00Z",
+  };
+  let key = "",
+    saved = false;
+  await page.route("**/availability", (r) =>
+    r.fulfill({ json: saved ? [] : [slot] }),
+  );
+  await page.route("**/appointments", (r) => {
+    if (r.request().method() === "GET")
+      return r.fulfill({
+        json: saved
+          ? [
+              {
+                ...slot,
+                visit_id: "example",
+                version: 1,
+                purpose: "Care planning",
+                notify: true,
+              },
+            ]
+          : [],
+      });
+    const incoming = r.request().headers()["idempotency-key"];
+    expect(incoming).toBeTruthy();
+    expect(r.request().postDataJSON()).toEqual({
+      slot_id: "demo",
+      purpose: "Care planning",
+      notify: true,
+    });
+    if (!key) {
+      key = incoming;
+      return r.fulfill({ status: 503 });
+    }
+    expect(incoming).toBe(key);
+    saved = true;
+    return r.fulfill({
+      status: 201,
+      json: { visit_id: "example", version: 1 },
+    });
+  });
+  await page.goto("/visits");
+  await page.getByLabel("Time zone").selectOption("Asia/Kolkata");
+  await page.getByLabel("Visit purpose").selectOption("Care planning");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: /Sam Lee/ }).click();
+  await verify(page, "visits");
+  await page.getByText("Confirm booking").click();
+  await expect(page.getByText(/Unable to confirm/)).toBeVisible();
+  await page.getByText("Confirm booking").click();
+  await expect(page.getByText("Visit confirmed.")).toBeVisible();
+});

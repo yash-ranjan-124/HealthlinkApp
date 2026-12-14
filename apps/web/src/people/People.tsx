@@ -1,3 +1,4 @@
+import { Visits } from "../visits/Visits";
 import { Readings } from "../readings/Readings";
 import { Reviews } from "../readings/Reviews";
 import { CoachQueue } from "../care/Coach";
@@ -276,6 +277,7 @@ function Invitations({ api }: Props) {
   );
 }
 export const pages = {
+  "/visits": { title: "Visits", View: Visits },
   "/health/readings": { title: "My readings", View: Readings },
   "/coach/alerts": { title: "Reading reviews", View: Reviews },
   "/coach/queue": { title: "Coach queue", View: CoachQueue },

@@ -1,3 +1,4 @@
+import { demoSchedule } from "../visits/demo";
 import { demoMonitor } from "../readings/demo";
 import type { Item, Progress } from "../care/client";
 import { useState } from "react";
@@ -35,6 +36,7 @@ function synthetic(): PeopleClient {
   ];
   return {
     monitor: demoMonitor(),
+    schedule: demoSchedule(),
     care: {
       matches: async () => [
         {
@@ -144,3 +146,4 @@ export const Invitations = { args: { path: "/admin/people" } };
 export const CoachQueue = { args: { path: "/coach/queue" } };
 export const Readings = { args: { path: "/health/readings" } };
 export const Reviews = { args: { path: "/coach/alerts" } };
+export const Visits = { args: { path: "/visits" } };
