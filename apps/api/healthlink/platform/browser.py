@@ -7,9 +7,9 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from . import sessions
 from .db import session
 from .identity import Provider, exchange, provider
 
@@ -23,15 +23,18 @@ def digest(value):
     return base64.urlsafe_b64encode(hashlib.sha256(value.encode()).digest()).decode().strip("=")
 
 
+def valid_csrf(request: Request, origin: str, sid: str | None) -> bool:
+    supplied = request.headers.get("x-csrf-token", "")
+    return bool(sid and request.headers.get("origin") == origin and supplied.isascii()
+                and secrets.compare_digest(supplied, digest("csrf:" + sid)))
+
+
 @router.get("/auth/login")
 def login(action: Literal["login", "register", "recover"] = "login",
           config: Provider = Depends(provider), db: Session = Depends(session)):
     secret = secrets.token_urlsafe(48)
     state = digest("state:" + secret)
-    db.execute(text("DELETE FROM healthlink.challenge WHERE expires_at <= now()"))
-    db.execute(text("DELETE FROM healthlink.browser_session WHERE expires_at <= now()"))
-    db.execute(text("INSERT INTO healthlink.challenge (digest) VALUES (:digest)"),
-               {"digest": digest(state)})
+    sessions.start_challenge(db, digest(state))
     db.commit()
     params = dict(client_id=config.client, redirect_uri=config.callback, response_type="code",
                   scope="openid email", state=state, nonce=digest("nonce:" + secret),
@@ -44,11 +47,6 @@ def login(action: Literal["login", "register", "recover"] = "login",
     return result
 
 
-def revoke(db, request):
-    db.execute(text("DELETE FROM healthlink.browser_session WHERE digest=:digest"),
-               {"digest": digest(request.cookies.get(SESSION, ""))})
-
-
 @router.get("/auth/callback")
 def callback(request: Request, config: Provider = Depends(provider), db: Session = Depends(session)):
     secret = request.cookies.get(FLOW)
@@ -58,20 +56,14 @@ def callback(request: Request, config: Provider = Depends(provider), db: Session
             or not secrets.compare_digest(state, digest("state:" + secret))
             or request.query_params.get("iss", config.issuer) != config.issuer):
         raise HTTPException(401, "Sign-in failed")
-    consumed = db.scalar(text("""
-        DELETE FROM healthlink.challenge WHERE digest=:digest AND expires_at > now()
-        RETURNING digest
-    """), {"digest": digest(state)})
+    consumed = sessions.consume(db, digest(state))
     db.commit()
     if not consumed:
         raise HTTPException(401, "Sign-in failed")
     subject, staff, expiry = exchange(config, code, secret, digest("nonce:" + secret))
     sid = secrets.token_urlsafe(48)
-    revoke(db, request)
-    db.execute(text("""
-        INSERT INTO healthlink.browser_session (digest, issuer, subject, staff, expires_at)
-        VALUES (:digest, :issuer, :subject, :staff, to_timestamp(:expiry))
-    """), dict(digest=digest(sid), issuer=config.issuer, subject=subject, staff=staff, expiry=expiry))
+    sessions.revoke(db, digest(request.cookies.get(SESSION, "")))
+    sessions.issue(db, digest(sid), config.issuer, subject, staff, expiry)
     db.commit()
     result = RedirectResponse(config.origin + "/start", 303)
     result.delete_cookie(FLOW, **COOKIE)
@@ -87,26 +79,19 @@ class Profile(BaseModel):
 @router.get("/me")
 def me(request: Request, config: Provider = Depends(provider), db: Session = Depends(session)) -> Profile:
     sid = request.cookies.get(SESSION, "")
-    staff = db.scalar(text("""
-        UPDATE healthlink.browser_session SET touched_at=now()
-        WHERE digest=:digest AND issuer=:issuer AND expires_at > now()
-          AND touched_at > now() - interval '2 minutes'
-        RETURNING staff
-    """), dict(digest=digest(sid), issuer=config.issuer))
+    identity = sessions.touch(db, digest(sid), config.issuer)
     db.commit()
-    if staff is None:
+    if identity is None:
         raise HTTPException(401, "Sign-in required")
-    return Profile(account="staff" if staff else "patient", csrf=digest("csrf:" + sid))
+    return Profile(account="staff" if identity.staff else "patient", csrf=digest("csrf:" + sid))
 
 
 @router.post("/auth/logout", status_code=204)
 def logout(request: Request, config: Provider = Depends(provider), db: Session = Depends(session)):
     sid = request.cookies.get(SESSION)
-    supplied = request.headers.get("x-csrf-token", "")
-    if (not sid or request.headers.get("origin") != config.origin or not supplied.isascii()
-            or not secrets.compare_digest(supplied, digest("csrf:" + sid))):
+    if not valid_csrf(request, config.origin, sid):
         raise HTTPException(403, "Request denied")
-    revoke(db, request)
+    sessions.revoke(db, digest(sid))
     db.commit()
     result = Response(status_code=204, headers={"Clear-Site-Data": '"cache", "storage"'})
     result.delete_cookie(SESSION, **COOKIE)

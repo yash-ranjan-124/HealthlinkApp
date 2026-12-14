@@ -2,7 +2,7 @@ import os
 from functools import lru_cache
 
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import column, create_engine, select, table
 from sqlalchemy.orm import Session
 
 
@@ -17,3 +17,8 @@ def session():
         raise HTTPException(503, "Service unavailable")
     with Session(engine()) as db:
         yield db
+
+
+def current_revision(db: Session):
+    version = table("alembic_version", column("version_num"))
+    return db.scalar(select(version.c.version_num))

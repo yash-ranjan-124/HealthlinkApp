@@ -45,3 +45,11 @@ uv run alembic downgrade base
 ```
 
 The migration refuses to drop a nonempty schema. Investigate unexpected objects before proceeding. To restore the baseline run `uv run alembic upgrade head`. Update the revision expected by readiness when adding a migration.
+
+## Code boundaries
+
+Follow [Agent.md](../Agent.md) for both application layers. Keep database changes in Alembic and update [typed mappings](../apps/api/healthlink/platform/models.py) alongside migrations. Runtime queries live in [sessions](../apps/api/healthlink/platform/sessions.py) and [clinic grants](../apps/api/healthlink/platform/grants.py). The request owns the transaction. The worker accepts an existing transaction and a receipt writer. A replacement writer must be replay-safe and participate in the same transaction.
+
+The web entry point wires the [HTTP adapter](../apps/web/src/http.ts) to [typed capabilities](../apps/web/src/ports.ts). The [account hook](../apps/web/src/useAccount.ts) owns session state and request cleanup. The [screen](../apps/web/src/Start.tsx) gets a display state and callbacks only. Keep the CSRF value inside the session workflow.
+
+Run the full backend suite to verify the model columns and primary keys against PostgreSQL. The architecture check also flags direct calls to SQLAlchemy text and driver SQL in runtime modules. It is a review aid, not a complete SQL parser. Direct SQL in migration, provisioning and isolation tests serves a different purpose.

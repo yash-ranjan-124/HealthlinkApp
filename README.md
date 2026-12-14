@@ -95,7 +95,7 @@ flowchart LR
     Types -.-> Store
 ```
 
-**At runtime** the [web client](apps/web/src/store.ts) requests readiness through Vite. The [API](apps/api/healthlink/main.py) opens a request-scoped [database session](apps/api/healthlink/platform/db.py) and reads the Alembic revision. A successful response unlocks the empty workspace. A failed check offers **Retry**.
+**At runtime** the [web client](apps/web/src/http.ts) requests readiness through Vite. The [API](apps/api/healthlink/main.py) opens a request-scoped [database session](apps/api/healthlink/platform/db.py) and reads the Alembic revision. A successful response unlocks the empty workspace. A failed check offers **Retry**.
 
 **During development** [contracts.sh](contracts.sh) turns the FastAPI schema into [TypeScript definitions](packages/contracts/api.d.ts). CI regenerates them to catch drift. Storybook renders the [workspace component](apps/web/src/Shell.tsx) independently.
 
@@ -156,6 +156,8 @@ curl -i http://127.0.0.1:8000/health/ready
 | Clinical AI | Evidence review and human oversight | Requires separate validation |
 
 ## Contribute
+
+Read the [engineering rules](Agent.md) for backend and frontend SOLID design, SQLAlchemy usage and verification.
 
 Start with the [developer guide](docs/development.md), [theme](apps/web/src/design-system/theme.ts), [component stories](apps/web/src/Shell.stories.tsx) or [synthetic fixtures](tests/fixtures/pilot.json). Fixtures are test inputs. They do not create accounts.
 

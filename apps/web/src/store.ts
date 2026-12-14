@@ -3,14 +3,11 @@ import {
   createAsyncThunk,
   createSlice,
 } from "@reduxjs/toolkit";
-import axios from "axios";
-import type { paths } from "../../../packages/contracts/api";
-type Ready =
-  paths["/health/ready"]["get"]["responses"][200]["content"]["application/json"];
-export const check = createAsyncThunk("service/check", async () => {
-  const response = await axios.get<Ready>("/health/ready", { timeout: 5000 });
-  if (response.data.status !== "ok") throw Error();
-});
+import type { ReadinessCheck } from "./ports";
+export const check = createAsyncThunk<void, void, { extra: ReadinessCheck }>(
+  "service/check",
+  (_, { extra, signal }) => extra(signal),
+);
 export type Status = "loading" | "ready" | "error";
 const service = createSlice({
   name: "service",
@@ -28,4 +25,9 @@ const service = createSlice({
         s.status = "error";
       }),
 });
-export const store = configureStore({ reducer: service.reducer });
+export function createStore(readiness: ReadinessCheck) {
+  return configureStore({
+    reducer: service.reducer,
+    middleware: (defaults) => defaults({ thunk: { extraArgument: readiness } }),
+  });
+}

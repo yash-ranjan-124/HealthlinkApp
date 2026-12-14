@@ -48,7 +48,7 @@ A missing session returns 401. A policy denial returns 403. An invalid state tra
 
 ## Worker and rollback
 
-Use a separate non-owner login inheriting only hl_worker. Set WORKER_DATABASE_URL in its process environment and run `uv run python apps/worker/deliver.py` to drain up to 50 events. Concurrent consumers skip locked rows. A rollback releases the batch for a later invocation. A unique event ID prevents duplicate receipts on replay. This worker writes a local receipt only. External delivery, scheduling and a protected audit archive still need separate implementation.
+Use a separate non-owner login inheriting only hl_worker. Set WORKER_DATABASE_URL in its process environment and run `PYTHONPATH=apps/api uv run python apps/worker/deliver.py` to drain up to 50 events. Concurrent consumers skip locked rows. A rollback releases the batch for a later invocation. A unique event ID prevents duplicate receipts on replay. This worker writes a local receipt only. External delivery, scheduling and a protected audit archive still need separate implementation.
 
 Platform owns the migration and policies. Stop API and worker processes before rollback. On a disposable database only, `uv run alembic downgrade 0002` removes clinic data, grant history, audit records and pending events. Restore the matching API revision. The cluster roles remain. Reapply the role grants after recreating the tables.
 
