@@ -75,3 +75,34 @@ test("PT01 logout clears profile", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
+
+test("PT01 keeps a failed sign-out visible until retry succeeds", async ({
+  page,
+}) => {
+  let guest = false;
+  let attempts = 0;
+  await page.route("**/me", (route) =>
+    route.fulfill(
+      guest ? { status: 401 } : { json: { account: "staff", csrf: "sample" } },
+    ),
+  );
+  await page.route("**/auth/logout", (route) => {
+    guest = ++attempts === 2;
+    return route.fulfill({ status: guest ? 204 : 503 });
+  });
+  await page.goto("/start");
+  const button = page.getByRole("button", { name: "Sign out" });
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("Sign-out failed");
+  await button.click();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+});
+
+test("PT01 rejects incomplete profile responses", async ({ page }) => {
+  await page.route("**/me", (route) =>
+    route.fulfill({ json: { account: "staff" } }),
+  );
+  await page.goto("/start");
+  await expect(page.getByRole("alert")).toContainText("Sign-in is unavailable");
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+});

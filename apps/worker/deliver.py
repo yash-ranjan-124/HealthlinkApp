@@ -1,22 +1,25 @@
-"""Single-batch worker. The sink is a local durable receipt, never an external send."""
+"""Deliver a batch atomically using the caller's transaction."""
 import os
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+
+from healthlink.platform.models import Event, Receipt
 
 
-def deliver(connection):
-    events = connection.scalars(text("""
-        SELECT event_id FROM healthlink.outbox WHERE delivered_at IS NULL
-        ORDER BY created_at, event_id LIMIT 50 FOR UPDATE SKIP LOCKED
-    """)).all()
+def write_receipt(connection, event_id):
+    connection.execute(insert(Receipt).values(event_id=event_id).on_conflict_do_nothing())
+
+
+def deliver(connection, sink=write_receipt):
+    events = connection.scalars(
+        select(Event.event_id).where(Event.delivered_at.is_(None))
+        .order_by(Event.created_at, Event.event_id).limit(50)
+        .with_for_update(skip_locked=True)
+    ).all()
     for event in events:
-        connection.execute(text("""
-            INSERT INTO healthlink.receipt(event_id) VALUES (:id)
-            ON CONFLICT (event_id) DO NOTHING
-        """), {"id": event})
-        connection.execute(text("""
-            UPDATE healthlink.outbox SET delivered_at=now() WHERE event_id=:id
-        """), {"id": event})
+        sink(connection, event)
+        connection.execute(update(Event).where(Event.event_id == event).values(delivered_at=func.now()))
     return len(events)
 
 

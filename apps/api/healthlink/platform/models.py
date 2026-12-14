@@ -1,0 +1,98 @@
+"""Typed runtime mappings. Alembic owns constraints, defaults and RLS policies."""
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import DateTime, ForeignKey, ForeignKeyConstraint, MetaData
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(schema="healthlink")
+    type_annotation_map = {datetime: DateTime(timezone=True)}
+
+
+class Challenge(Base):
+    __tablename__ = "challenge"
+    digest: Mapped[str] = mapped_column(primary_key=True)
+    expires_at: Mapped[datetime]
+
+
+class BrowserSession(Base):
+    __tablename__ = "browser_session"
+    digest: Mapped[str] = mapped_column(primary_key=True)
+    issuer: Mapped[str]
+    subject: Mapped[str]
+    staff: Mapped[bool]
+    expires_at: Mapped[datetime]
+    touched_at: Mapped[datetime]
+
+
+class Organization(Base):
+    __tablename__ = "organization"
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    active: Mapped[bool]
+
+
+class Principal(Base):
+    __tablename__ = "principal"
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    issuer: Mapped[str]
+    subject: Mapped[str]
+    active: Mapped[bool]
+
+
+class Membership(Base):
+    __tablename__ = "membership"
+    clinic_id: Mapped[UUID] = mapped_column(ForeignKey("organization.clinic_id"), primary_key=True)
+    actor: Mapped[UUID] = mapped_column(ForeignKey("principal.actor"), primary_key=True)
+    active: Mapped[bool]
+
+
+def member_key(actor="actor"):
+    return ForeignKeyConstraint(["clinic_id", actor], ["membership.clinic_id", "membership.actor"])
+
+
+class Credential(Base):
+    __tablename__ = "staff_credential"
+    __table_args__ = (member_key(),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    valid_until: Mapped[datetime]
+
+
+class Grant(Base):
+    __tablename__ = "role_grant"
+    __table_args__ = (member_key(), member_key("proposed_by"), member_key("approved_by"))
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    seeded: Mapped[bool]
+    proposed_by: Mapped[UUID | None]
+    approved_by: Mapped[UUID | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class Decision(Base):
+    __tablename__ = "audit_event"
+    request_id: Mapped[UUID] = mapped_column(primary_key=True)
+    clinic_id: Mapped[UUID]
+    actor: Mapped[UUID | None]
+    reference: Mapped[UUID]
+    action: Mapped[str]
+    purpose: Mapped[str]
+    allowed: Mapped[bool]
+    occurred_at: Mapped[datetime]
+
+
+class Event(Base):
+    __tablename__ = "outbox"
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("audit_event.request_id"), primary_key=True)
+    kind: Mapped[str]
+    created_at: Mapped[datetime]
+    delivered_at: Mapped[datetime | None]
+
+
+class Receipt(Base):
+    __tablename__ = "receipt"
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("outbox.event_id"), primary_key=True)
+    received_at: Mapped[datetime]

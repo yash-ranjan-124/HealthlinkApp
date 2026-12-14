@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import axios from "axios";
 import {
   Alert,
   Button,
@@ -10,58 +8,18 @@ import {
   Typography,
 } from "@mui/material";
 import { HeartPulse } from "lucide-react";
-import type { components } from "../../../packages/contracts/api";
+import type { AccountState } from "./ports";
 import { theme } from "./design-system/theme";
 
-type Profile = components["schemas"]["Profile"];
+type Props = {
+  state: AccountState;
+  failed: boolean;
+  retry: () => void;
+  signOut: () => void;
+};
 
-export function Start() {
-  const [state, setState] = useState<
-    Profile | "checking" | "offline" | "guest"
-  >("checking");
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const check = async () => {
-      try {
-        const { data } = await axios.get<Profile>("/me", { timeout: 5000 });
-        if (active)
-          setState(
-            data.csrf && ["patient", "staff"].includes(data.account)
-              ? data
-              : "offline",
-          );
-      } catch (error) {
-        if (active)
-          setState(
-            axios.isAxiosError(error) && error.response?.status === 401
-              ? "guest"
-              : "offline",
-          );
-      }
-    };
-    check();
-    const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) location.reload();
-    };
-    window.addEventListener("pageshow", restore);
-    return () => {
-      active = false;
-      window.removeEventListener("pageshow", restore);
-    };
-  }, []);
-  async function signOut(profile: Profile) {
-    try {
-      const response = await axios.post("/auth/logout", null, {
-        headers: { "X-CSRF-Token": profile.csrf },
-        timeout: 5000,
-      });
-      if (response.status !== 204) throw Error();
-      location.replace("/start");
-    } catch {
-      setFailed(true);
-    }
-  }
+export function Start({ state, failed, retry, signOut }: Props) {
+  const connected = state === "patient" || state === "staff";
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -86,7 +44,7 @@ export function Start() {
         >
           <Stack gap={2}>
             <Typography variant="h1">
-              {typeof state === "object" ? "Account connected" : "Welcome"}
+              {connected ? "Account connected" : "Welcome"}
             </Typography>
             {state === "checking" && (
               <Typography role="status">Checking your session...</Typography>
@@ -97,7 +55,7 @@ export function Start() {
                   Sign-in is unavailable. You can still explore the synthetic
                   preview.
                 </Alert>
-                <Button onClick={() => location.reload()}>Retry</Button>
+                <Button onClick={retry}>Retry</Button>
               </>
             )}
             {state === "guest" && (
@@ -122,16 +80,15 @@ export function Start() {
                 </Button>
               </>
             )}
-            {typeof state === "object" && (
+            {connected && (
               <>
                 <Typography>
-                  Signed in as {state.account}. No clinic access has been
-                  granted.
+                  Signed in as {state}. No clinic access has been granted.
                 </Typography>
                 {failed && (
                   <Alert severity="error">Sign-out failed. Please retry.</Alert>
                 )}
-                <Button variant="contained" onClick={() => signOut(state)}>
+                <Button variant="contained" onClick={signOut}>
                   Sign out
                 </Button>
               </>

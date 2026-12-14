@@ -3,11 +3,10 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from .platform.db import session
+from .platform.db import current_revision, session
 from .platform.browser import router
 from .platform.access import router as access_router
 
@@ -36,7 +35,7 @@ def live() -> Health:
 @app.get("/health/ready", responses={503: {"description": "Database unavailable"}})
 def ready(db: Session = Depends(session)) -> Health:
     try:
-        if db.scalar(text("select version_num from alembic_version")) == "0003":
+        if current_revision(db) == "0003":
             return Health()
     except SQLAlchemyError:
         pass
