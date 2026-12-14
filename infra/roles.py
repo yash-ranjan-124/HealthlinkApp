@@ -1,0 +1,17 @@
+"""Run once after migration as the owner in an isolated synthetic database."""
+from sqlalchemy import text
+from healthlink.platform.db import engine
+
+with engine().begin() as db:
+    for role in ("hl_api", "hl_worker"):
+        if not db.scalar(text("SELECT 1 FROM pg_roles WHERE rolname=:role"), {"role": role}):
+            db.execute(text(f"CREATE ROLE {role} NOLOGIN NOINHERIT NOBYPASSRLS"))
+        db.execute(text(f"GRANT USAGE ON SCHEMA healthlink TO {role}"))
+    db.execute(text("GRANT SELECT ON public.alembic_version TO hl_api"))
+    db.execute(text("GRANT SELECT, INSERT, UPDATE, DELETE ON healthlink.browser_session, healthlink.challenge TO hl_api"))
+    db.execute(text("""GRANT SELECT ON healthlink.organization, healthlink.principal,
+        healthlink.membership, healthlink.staff_credential, healthlink.role_grant TO hl_api"""))
+    db.execute(text("GRANT INSERT (clinic_id, actor, kind, proposed_by), UPDATE (approved_by, revoked_at) ON healthlink.role_grant TO hl_api"))
+    db.execute(text("GRANT INSERT ON healthlink.audit_event, healthlink.outbox TO hl_api"))
+    db.execute(text("GRANT SELECT, UPDATE (delivered_at) ON healthlink.outbox TO hl_worker"))
+    db.execute(text("GRANT INSERT, SELECT ON healthlink.receipt TO hl_worker"))

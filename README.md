@@ -35,7 +35,7 @@ Open <strong>More &rarr; Care team</strong> as a patient. Switch the role to <st
 **No database or account required.** Use Bash or WSL, Git, Python 3, Node.js 22.16+ and npm. The command below selects the preview branch while the rebuild is under review. After it merges, use `main` if the preview branch has been deleted.
 
 ```bash
-git clone --depth 1 --single-branch --no-tags --branch feature/03-identity-sessions \
+git clone --depth 1 --single-branch --no-tags --branch feature/04-tenancy-audit-outbox \
   https://github.com/yash-ranjan-124/HealthlinkApp.git
 cd HealthlinkApp/apps/web
 npm ci
@@ -86,6 +86,10 @@ flowchart LR
     Auth --> Session
     API --> Session["SQLAlchemy session"]
     Session -->|psycopg| DB[("PostgreSQL")]
+    Auth --> Policy["Clinic policy + grant checks"]
+    Policy -->|Decision and event| DB
+    DB -->|Pending events| Worker["Receipt worker"]
+    Worker -->|Deduplicated receipt| DB
     Migration["Alembic"] -->|schema changes| DB
     API -.->|OpenAPI schema| Types["Generated TypeScript"]
     Types -.-> Store
@@ -111,6 +115,8 @@ uv run alembic upgrade head
 uv run uvicorn healthlink.main:app --app-dir apps/api --no-access-log
 ```
 
+For the clinic API, use the [isolated role setup](docs/tenancy.md) and switch to a restricted API connection before starting Uvicorn. The demo role selector remains separate from these grants.
+
 ### 2. Start the web app
 
 In a second terminal at the repository root, run the following commands. Skip `npm ci` if you already installed the demo dependencies.
@@ -133,7 +139,7 @@ curl -i http://127.0.0.1:8000/health/ready
 | Endpoint | Expected result | If it fails |
 | --- | --- | --- |
 | `/health/live` | `200 {"status":"ok"}` when FastAPI responds | Check the API terminal and port 8000. |
-| `/health/ready` | `200 {"status":"ok"}` at revision `0002` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
+| `/health/ready` | `200 {"status":"ok"}` at revision `0003` | For `503`, check the database URL, connectivity and `uv run alembic current`. |
 
 **Try recovery.** Stop Uvicorn and reload the web app. Wait for **Service unavailable**, restart Uvicorn in the same terminal and select **Retry**. The empty workspace should return.
 
@@ -143,7 +149,7 @@ curl -i http://127.0.0.1:8000/health/ready
 | --- | --- | --- |
 | Foundation | Synthetic fixtures, role navigation, health checks, migrations and CI | Available in this preview |
 | [Identity preview](docs/identity.md) | Hosted login, verified contact, staff MFA claim checks and revocable sessions | Requires a configured provider |
-| Clinic access | Membership, authorization and audit | Planned |
+| [Clinic access](docs/tenancy.md) | Scoped grants, two-admin approval, decision audit and local worker receipts | API preview |
 | Care coordination | Profiles, staff verification, coach requests, acceptance and assignment end | Planned |
 | Monitoring and scheduling | Readings, alert review, appointments, reminders and follow-up | Planned |
 | Operations and research | Reporting, privacy workflows, study enrollment, visits and exports | Planned |

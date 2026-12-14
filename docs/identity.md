@@ -29,8 +29,8 @@ The sample domains intentionally do not resolve. Configure an exact callback of 
 
 ## Review boundaries
 
-Run `uv run pytest tests/test_identity.py` with a migrated disposable database. These tests use temporary signing keys and simulated provider responses. Before a pilot, verify real issuer compatibility, MFA enrollment, recovery, resend cooldowns, key rollover, rate limiting, suspension events and provider logout. Clinic grants, downstream authorization, privileged step-up and audit remain separate work. No patient records are accessible.
+Run `uv run pytest tests/test_identity.py` with a migrated disposable database. These tests use temporary signing keys and simulated provider responses. Before a pilot, verify real issuer compatibility, MFA enrollment, recovery, resend cooldowns, key rollover, rate limiting, suspension events and provider logout. See [clinic policy and audit](tenancy.md) for the new scoped endpoints. Privileged step-up remains separate work. No patient records are accessible.
 
-Platform owns this migration. Stop the API before running `uv run alembic downgrade 0001` on a disposable database. This destroys all preview sessions and challenges. Restore the previous API at the same time or run `uv run alembic upgrade head` before restarting this version.
+Platform owns this migration. Stop the API before running `uv run alembic downgrade 0001` on a disposable database. This destroys all clinic data, audit history, preview sessions and challenges. Restore the previous API at the same time or run `uv run alembic upgrade head` before restarting this version.
 
 Protocol references include [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html), [JWT access token profile](https://www.rfc-editor.org/rfc/rfc9068.html) and [OAuth security practices](https://www.rfc-editor.org/rfc/rfc9700.html).
