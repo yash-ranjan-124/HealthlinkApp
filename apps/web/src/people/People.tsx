@@ -1,3 +1,5 @@
+import { CoachQueue } from "../care/Coach";
+import { PatientCarePanel } from "../care/Patient";
 import { useRef, useState } from "react";
 import {
   Alert,
@@ -166,6 +168,7 @@ function Directory({ api }: Props) {
   );
   return (
     <Stack gap={2}>
+      <PatientCarePanel api={api} />
       <TextField
         label="Search name, role or specialty"
         value={term}
@@ -271,8 +274,9 @@ function Invitations({ api }: Props) {
   );
 }
 export const pages = {
+  "/coach/queue": { title: "Coach queue", View: CoachQueue },
   "/health/history": { title: "Health history", View: History },
-  "/care-team": { title: "Staff directory", View: Directory },
+  "/care-team": { title: "Care team", View: Directory },
   "/admin/people": { title: "People", View: Invitations },
 };
 export function People({ api, path }: Props & { path: keyof typeof pages }) {

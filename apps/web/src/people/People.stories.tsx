@@ -1,3 +1,4 @@
+import type { Item, Progress } from "../care/client";
 import { useState } from "react";
 import { People, pages } from "./People";
 import {
@@ -12,10 +13,77 @@ function synthetic(): PeopleClient {
     display_name: "Alex Demo",
     language: "English",
     version: 1,
-    conditions: [],
+    conditions: [
+      {
+        entry_id: "demo",
+        label: "Activity",
+        effective: "2026-01-01",
+        source: "Self-reported",
+      },
+    ],
   };
   let list: Invitation[] = [];
+  let history: Progress[] = [];
+  let queue: Item[] = [
+    {
+      request_id: "demo",
+      status: "pending",
+      display_name: null,
+      created_at: "2026-01-01T12:00:00Z",
+    },
+  ];
   return {
+    care: {
+      matches: async () => [
+        {
+          coach: "demo",
+          display_name: "Jordan Reed",
+          skill: "Activity",
+          available: true,
+        },
+      ],
+      history: async () => history,
+      async submit() {
+        if (history.some((h) => h.status === "pending"))
+          throw new ClinicError(409);
+        history = [
+          {
+            request_id: crypto.randomUUID(),
+            status: "pending",
+            skill: "Activity",
+            display_name: "Jordan Reed",
+            reason: null,
+          },
+          ...history,
+        ];
+      },
+      queue: async (status) => queue.filter((r) => r.status === status),
+      async chart(key) {
+        if (!queue.some((r) => r.request_id === key && r.status === "accepted"))
+          throw new ClinicError(403);
+        return {
+          display_name: "Alex Demo",
+          language: "English",
+          label: "Activity",
+          source: "Self-reported",
+          effective: "2026-01-01",
+        };
+      },
+      async change(key, action) {
+        if (action === "accept")
+          queue = queue.map((r) =>
+            r.request_id === key
+              ? { ...r, status: "accepted", display_name: "Alex Demo" }
+              : r,
+          );
+        else queue = queue.filter((r) => r.request_id !== key);
+        history = history.map((r) =>
+          r.request_id === key
+            ? { ...r, status: action === "end" ? "ended" : "withdrawn" }
+            : r,
+        );
+      },
+    },
     profile: async () => profile,
     async save(input, version) {
       if (version !== profile.version) throw new ClinicError(412);
@@ -70,3 +138,5 @@ export default { title: "People", component: Preview };
 export const History = { args: { path: "/health/history" } };
 export const Directory = { args: { path: "/care-team" } };
 export const Invitations = { args: { path: "/admin/people" } };
+
+export const CoachQueue = { args: { path: "/coach/queue" } };

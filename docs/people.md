@@ -35,7 +35,7 @@ Example profile body for If-Match `"0"`
 {"display_name":"Alex Demo","language":"English"}
 ```
 
-This milestone excludes email delivery, invitation redemption, editing verified contact details, clinical record corrections and coach requests.
+This milestone excludes email delivery, invitation redemption, editing verified contact details, clinical record corrections. See [coaching](coaching.md) for coach requests.
 
 ## Checks and rollout
 

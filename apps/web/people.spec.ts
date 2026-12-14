@@ -59,6 +59,10 @@ test("PT03 compares stale profile and retains draft", async ({ page }) => {
   await expect(page.getByText("Profile saved.")).toBeVisible();
 });
 test("PT04 directory filters and resets on mobile", async ({ page }) => {
+  await page.route("**/me/profile", (r) =>
+    r.fulfill({ json: { conditions: [] } }),
+  );
+  await page.route("**/care-requests", (r) => r.fulfill({ json: [] }));
   await page.setViewportSize({ width: 390, height: 740 });
   await page.route("**/staff", (r) =>
     r.fulfill({
@@ -132,4 +136,138 @@ test("PT03 denied access hides form", async ({ page }) => {
   await page.goto("/health/history");
   await expect(page.getByText(/Access denied/)).toBeVisible();
   await expect(page.getByLabel("Display name")).toHaveCount(0);
+});
+
+test("PT04 condition match, request and withdrawal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.route("**/me/profile", (r) =>
+    r.fulfill({
+      json: {
+        conditions: [
+          { entry_id: "demo", label: "Activity", effective: "2026-01-01" },
+        ],
+      },
+    }),
+  );
+  await page.route("**/staff", (r) =>
+    r.fulfill({
+      json: [
+        {
+          actor: "a",
+          display_name: "Jordan Reed",
+          kind: "coach",
+          specialty: "Activity",
+          available: true,
+        },
+      ],
+    }),
+  );
+  await page.route("**/coach-search", (r) =>
+    r.fulfill({
+      json: [
+        {
+          coach: "a",
+          display_name: "Jordan Reed",
+          skill: "Activity",
+          available: true,
+        },
+      ],
+    }),
+  );
+  let status = "",
+    posts = 0;
+  await page.route("**/care-requests", (r) => {
+    if (r.request().method() === "POST") {
+      expect(r.request().postDataJSON()).toEqual({
+        condition_id: "demo",
+        coach: "a",
+      });
+      posts++;
+      status = "pending";
+      return r.fulfill({ status: 201, json: "req" });
+    }
+    return r.fulfill({
+      json: status
+        ? [
+            {
+              request_id: "req",
+              skill: "Activity",
+              display_name: "Jordan Reed",
+              status,
+              reason: null,
+            },
+          ]
+        : [],
+    });
+  });
+  await page.route("**/care-requests/req/withdraw", (r) => {
+    status = "withdrawn";
+    return r.fulfill({ status: 204 });
+  });
+  await page.goto("/care-team");
+  await page.getByLabel("Condition", { exact: true }).selectOption("demo");
+  await page.getByText("Find matches").click();
+  await expect(page.getByText("Request coach")).toBeVisible();
+  await verify(page, "matching");
+  await page.getByText("Request coach").click();
+  await page.getByText("Withdraw request").click();
+  await expect(page.getByText(/withdrawn/)).toBeVisible();
+  expect(posts).toBe(1);
+});
+
+test("CC01 accept, inspect, then clear stale chart on denial", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 680, height: 830 });
+  await page.route("**/me", (r) =>
+    r.fulfill({ json: { account: "staff", csrf: "demo" } }),
+  );
+  let status = "pending",
+    revoked = false;
+  await page.route("**/assignments?*", (r) => {
+    const requested = new URL(r.request().url()).searchParams.get("status");
+    return r.fulfill({
+      json:
+        status === requested
+          ? [
+              {
+                request_id: "req",
+                display_name: status === "accepted" ? "Alex Demo" : null,
+                status,
+                created_at: "2026-01-02T12:00:00Z",
+              },
+            ]
+          : [],
+    });
+  });
+  await page.route("**/care-requests/req/accept", (r) => {
+    status = "accepted";
+    return r.fulfill({ status: 204 });
+  });
+  await page.route("**/assignments/req/chart", (r) =>
+    r.fulfill(
+      revoked
+        ? { status: 403 }
+        : {
+            json: {
+              language: "English",
+              label: "Activity",
+              source: "Self-reported",
+              effective: "2026-01-01",
+            },
+          },
+    ),
+  );
+  await page.goto("/coach/queue");
+  await expect(page.getByText("Accept request")).toBeVisible();
+  await expect(page.getByText("View chart")).toHaveCount(0);
+  await page.getByText("Accept request").click();
+  await page.getByText("View chart").click();
+  await expect(page.getByText(/Self-reported/)).toBeVisible();
+  await verify(page, "roster");
+  revoked = true;
+  await page.getByText("View chart").click();
+  await expect(page.getByText(/Access denied/)).toBeVisible();
+  await expect(page.getByText(/Self-reported/)).toHaveCount(0);
+  await expect(page.getByText("Alex Demo")).toHaveCount(0);
 });
