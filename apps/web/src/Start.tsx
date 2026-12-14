@@ -83,8 +83,17 @@ export function Start({ state, failed, retry, signOut }: Props) {
             {connected && (
               <>
                 <Typography>
-                  Signed in as {state}. No clinic access has been granted.
+                  Signed in as {state}. Your clinic permissions are checked when
+                  you open a page.
                 </Typography>
+                {state === "patient" ? (
+                  <>
+                    <Button href="/health/history">Health history</Button>
+                    <Button href="/care-team">Staff directory</Button>
+                  </>
+                ) : (
+                  <Button href="/admin/people">People (admins only)</Button>
+                )}
                 {failed && (
                   <Alert severity="error">Sign-out failed. Please retry.</Alert>
                 )}

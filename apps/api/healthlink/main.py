@@ -9,10 +9,12 @@ from sqlalchemy.orm import Session
 from .platform.db import current_revision, session
 from .platform.browser import router
 from .platform.access import router as access_router
+from .modules.people.router import router as people_router
 
 app = FastAPI(title="Healthlink", version="1.0")
 app.include_router(router)
 app.include_router(access_router)
+app.include_router(people_router)
 
 
 @app.middleware("http")
@@ -35,7 +37,7 @@ def live() -> Health:
 @app.get("/health/ready", responses={503: {"description": "Database unavailable"}})
 def ready(db: Session = Depends(session)) -> Health:
     try:
-        if current_revision(db) == "0003":
+        if current_revision(db) == "0004":
             return Health()
     except SQLAlchemyError:
         pass

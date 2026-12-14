@@ -7,7 +7,7 @@ export default defineConfig({
       "/api": "http://127.0.0.1:8000",
       "/me": "http://127.0.0.1:8000",
       "/auth": "http://127.0.0.1:8000",
-      "/health": "http://127.0.0.1:8000",
+      "^/health/(ready|live)$": "http://127.0.0.1:8000",
     },
   },
 });

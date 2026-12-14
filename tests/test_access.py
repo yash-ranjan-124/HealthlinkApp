@@ -174,3 +174,69 @@ def test_patient_and_suspension(clinic):
         db.execute(text("UPDATE healthlink.membership SET active=false WHERE actor=:actor"),
                    {"actor": patient})
     assert client.get(path, headers=headers(patient)).status_code == 403
+
+
+@pytest.fixture
+def patient_workspace(clinic):
+    east, west, admin, reviewer, patient = clinic
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.browser_session SET staff=false WHERE subject=:s"),
+                   {"s": str(patient)})
+        db.execute(text("""
+            INSERT INTO healthlink.role_grant (clinic_id,actor,kind,seeded)
+            VALUES (:e,:p,'patient',true),(:e,:r,'coach',true)
+        """), dict(e=east, p=patient, r=reviewer))
+        db.execute(text("""
+            INSERT INTO healthlink.staff_listing VALUES (:e,:r,'Demo coach','Activity',true)
+        """), dict(e=east, r=reviewer))
+    with TestClient(app, base_url=origin, headers=headers(patient)) as client:
+        yield client, f"/api/v1/clinics/{east}", admin, reviewer, west
+
+
+def test_patient_profile_version_and_history(patient_workspace):
+    client, base, admin, _, west = patient_workspace
+    path = base + "/me/profile"
+    assert client.get(path).headers["etag"] == '"0"'
+    assert client.get(path, headers=headers(admin)).status_code == 403
+    assert client.get(f"/api/v1/clinics/{west}/me/profile").status_code == 403
+    fields = {"display_name": "Demo", "language": "English"}
+    original = {"if-match": '"0"'}
+    assert client.patch(path, headers=original, json={**fields, "email": "x"}).status_code == 422
+    saved = client.patch(path, headers=original, json=fields)
+    assert saved.headers["etag"] == '"1"'
+    assert client.patch(path, headers=original, json=fields).status_code == 412
+    fields["language"] = "Hindi"
+    assert client.patch(path, headers={"if-match": '"1"'}, json=fields).json()["version"] == 2
+    key = {"idempotency-key": str(uuid4())}
+    entry = {"label": "Demo condition", "effective": "2025-01-02"}
+    result = client.post(base + "/me/conditions", headers=key, json=entry)
+    assert result.json()["conditions"][0]["source"] == "Self-reported"
+    assert client.post(base + "/me/conditions", headers=key, json=entry).status_code == 409
+    assert len(client.get(path).json()["conditions"]) == 1
+
+
+def test_staff_projection_and_expiry(patient_workspace):
+    client, base, _, coach, _ = patient_workspace
+    assert client.get(base + "/staff").json() == [
+        dict(actor=str(coach), kind="coach", display_name="Demo coach", specialty="Activity", available=True)
+    ]
+    with engine().begin() as db:
+        db.execute(text("UPDATE healthlink.staff_credential SET valid_until=now() WHERE actor=:id"),
+                   {"id": coach})
+    assert client.get(base + "/staff").json() == []
+
+
+def test_invitation_lifecycle(patient_workspace):
+    client, base, admin, _, west = patient_workspace
+    path = base + "/admin/invitations"
+    body = {"email": "demo@example.invalid", "kind": "coach"}
+    assert client.post(path, json=body).status_code == 403
+    client.headers.update(headers(admin))
+    assert client.post(path, json={**body, "kind": "admin"}).status_code == 422
+    result = client.post(path, json=body)
+    assert result.status_code == 201
+    assert client.post(path, json=body).status_code == 409
+    assert client.get(path).json()[0]["invite_id"] == result.json()
+    assert client.delete(path + "/" + result.json()).status_code == 204
+    assert client.get(path).json()[0]["revoked"]
+    assert client.post(path, json=body).status_code == 201

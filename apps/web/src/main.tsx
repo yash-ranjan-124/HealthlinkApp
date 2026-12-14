@@ -1,3 +1,5 @@
+import { pages, People } from "./people/People";
+import { peopleClient } from "./people/client";
 import { Start } from "./Start";
 import { createRoot } from "react-dom/client";
 import { Provider, useSelector } from "react-redux";
@@ -17,7 +19,17 @@ function App() {
   return <Shell status={status} retry={() => store.dispatch(check())} />;
 }
 const start = location.pathname === "/start";
-if (!start) store.dispatch(check());
+const page = location.pathname as keyof typeof pages;
+const protectedPage = Object.hasOwn(pages, page);
+if (!start && !protectedPage) store.dispatch(check());
 createRoot(document.getElementById("root")!).render(
-  <Provider store={store}>{start ? <Account /> : <App />}</Provider>,
+  <Provider store={store}>
+    {protectedPage ? (
+      <People path={page} api={peopleClient(sessions)} />
+    ) : start ? (
+      <Account />
+    ) : (
+      <App />
+    )}
+  </Provider>,
 );

@@ -46,7 +46,7 @@ def active_roles(db: Session, clinic: UUID, actor: UUID, staff: bool):
 def record(db: Session, *, request_id, clinic, actor, target, action, allowed, event):
     db.execute(insert(Decision).values(
         request_id=request_id, clinic_id=clinic, actor=actor, reference=target,
-        action=action, purpose="access_management", allowed=allowed,
+        action=action, purpose="patient_self_service" if action.startswith(("profile.", "condition.", "directory.")) else "access_management", allowed=allowed,
     ))
     if event:
         db.execute(insert(Event).values(event_id=request_id, kind=event))

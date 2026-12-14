@@ -1,5 +1,5 @@
 """Typed runtime mappings. Alembic owns constraints, defaults and RLS policies."""
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, ForeignKeyConstraint, MetaData
@@ -96,3 +96,46 @@ class Receipt(Base):
     __tablename__ = "receipt"
     event_id: Mapped[UUID] = mapped_column(ForeignKey("outbox.event_id"), primary_key=True)
     received_at: Mapped[datetime]
+
+
+class PatientProfile(Base):
+    __tablename__ = "patient_profile"
+    __table_args__ = (member_key(),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    display_name: Mapped[str]
+    language: Mapped[str]
+    version: Mapped[int]
+
+
+class ConditionEntry(Base):
+    __tablename__ = "condition_entry"
+    __table_args__ = (member_key(),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    entry_id: Mapped[UUID] = mapped_column(primary_key=True)
+    label: Mapped[str]
+    effective: Mapped[date]
+    source: Mapped[str]
+
+
+class StaffListing(Base):
+    __tablename__ = "staff_listing"
+    __table_args__ = (member_key(),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID] = mapped_column(primary_key=True)
+    display_name: Mapped[str]
+    specialty: Mapped[str]
+    available: Mapped[bool]
+
+
+class Invitation(Base):
+    __tablename__ = "invitation"
+    __table_args__ = (member_key(),)
+    clinic_id: Mapped[UUID] = mapped_column(primary_key=True)
+    invite_id: Mapped[UUID] = mapped_column(primary_key=True)
+    actor: Mapped[UUID]
+    email: Mapped[str]
+    kind: Mapped[str]
+    expires_at: Mapped[datetime]
+    revoked: Mapped[bool]
